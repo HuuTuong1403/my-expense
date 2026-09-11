@@ -1,0 +1,83 @@
+export function formatVnd(amount: number): string {
+  return new Intl.NumberFormat("vi-VN", {
+    style: "currency",
+    currency: "VND",
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+export function formatDate(value: string | Date): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
+}
+
+export function formatDateTime(value: string | Date): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+export function formatTime(value: string | Date): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  return new Intl.DateTimeFormat("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(date);
+}
+
+export function formatWeekdayDate(value: string | Date): string {
+  const date = typeof value === "string" ? new Date(`${value}T00:00:00+07:00`) : value;
+  return new Intl.DateTimeFormat("vi-VN", {
+    weekday: "long",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(date);
+}
+
+export function formatVndCompact(amount: number): string {
+  if (amount >= 1_000_000) {
+    const millions = amount / 1_000_000;
+    return `${millions.toLocaleString("vi-VN", { maximumFractionDigits: millions >= 10 ? 0 : 1 })}tr`;
+  }
+  if (amount >= 1_000) {
+    return `${Math.round(amount / 1_000).toLocaleString("vi-VN")}k`;
+  }
+  return amount.toLocaleString("vi-VN");
+}
+
+export const WALLET_TYPE_LABEL: Record<string, string> = {
+  cash: "Tiền mặt",
+  bank: "Ngân hàng",
+  ewallet: "Ví điện tử",
+  credit: "Thẻ tín dụng",
+};
+
+export const TRANSACTION_TYPE_LABEL: Record<string, string> = {
+  income: "Thu nhập",
+  expense: "Chi tiêu",
+  transfer: "Chuyển khoản",
+};
+
+export const PERIOD_LABEL: Record<string, string> = {
+  "this-month": "Tháng này",
+  "last-month": "Tháng trước",
+  "this-quarter": "Quý này",
+  "last-quarter": "Quý trước",
+  "this-year": "Năm nay",
+  "last-year": "Năm ngoái",
+  custom: "Khoảng ngày tự chọn",
+  all: "Toàn bộ thời gian",
+};

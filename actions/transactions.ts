@@ -1,0 +1,362 @@
+"use server";
+
+import mongoose from "mongoose";
+import { revalidatePath } from "next/cache";
+import { fail, ok, requireUserId } from "@/lib/session";
+import { serializeDoc } from "@/lib/serialize";
+import { applyBalanceDelta, withMongoTransaction } from "@/lib/balance";
+import {
+  buildListFilter,
+  hydrateTransactions,
+  parseCursor,
+} from "@/lib/transaction-query";
+import { Transaction } from "@/models/transaction";
+import {
+  bulkDeleteSchema,
+  calendarStatsSchema,
+  transactionIdsByDaySchema,
+  transactionListSchema,
+  transactionSchema,
+  transactionUpdateSchema,
+} from "@/lib/validations/transaction";
+import type { CalendarDayStat, TransactionClient, TransactionPage, TransactionTotals } from "@/types";
+import { getDayRange } from "@/lib/date-range";
+import { mkdir, writeFile } from "fs/promises";
+import path from "path";
+import crypto from "crypto";
+
+const PAGE_SIZE = 30;
+
+function toObjectId(value?: string | null) {
+  return value ? new mongoose.Types.ObjectId(value) : null;
+}
+
+export async function listTransactionsAction(input: unknown) {
+  const parsed = transactionListSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail(parsed.error.issues[0]?.message ?? "Bộ lọc không hợp lệ");
+  }
+
+  const userId = await requireUserId();
+  const limit = parsed.data.limit ?? PAGE_SIZE;
+  const filter = await buildListFilter(userId, parsed.data);
+  const cursor = parseCursor(parsed.data.cursor);
+
+  if (cursor) {
+    const and = (filter.$and as unknown[]) ?? [];
+    and.push({
+      $or: [
+        { occurredAt: { $lt: cursor.occurredAt } },
+        { occurredAt: cursor.occurredAt, _id: { $lt: cursor.id } },
+      ],
+    });
+    filter.$and = and;
+  }
+
+  const rows = await Transaction.find(filter)
+    .sort({ occurredAt: -1, _id: -1 })
+    .limit(limit + 1)
+    .lean();
+
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const items = await hydrateTransactions(
+    userId,
+    page as Record<string, unknown>[],
+  );
+  const last = page[page.length - 1] as
+    | { occurredAt: Date; _id: mongoose.Types.ObjectId }
+    | undefined;
+  const nextCursor =
+    hasMore && last
+      ? `${new Date(last.occurredAt).toISOString()}|${String(last._id)}`
+      : null;
+
+  return ok<TransactionPage>({ items, nextCursor });
+}
+
+function intersectOccurredAt(
+  filter: Record<string, unknown>,
+  from: Date,
+  to: Date,
+) {
+  const current = (filter.occurredAt as { $gte?: Date; $lte?: Date } | undefined) ?? {};
+  filter.occurredAt = {
+    $gte: current.$gte && current.$gte > from ? current.$gte : from,
+    $lte: current.$lte && current.$lte < to ? current.$lte : to,
+  };
+}
+
+function toAggregateMatch(userId: string, filter: Record<string, unknown>) {
+  const match: Record<string, unknown> = {
+    ...filter,
+    userId: new mongoose.Types.ObjectId(userId),
+  };
+  if (Array.isArray(filter.$or)) {
+    match.$or = filter.$or.map((clause) => {
+      const entries = Object.entries(clause as Record<string, string>);
+      const [key, value] = entries[0] ?? [];
+      return key ? { [key]: new mongoose.Types.ObjectId(value) } : clause;
+    });
+  }
+  const category = filter.categoryId as { $in?: unknown[] } | undefined;
+  if (category?.$in) {
+    match.categoryId = {
+      $in: category.$in.map((id) =>
+        typeof id === "string" ? new mongoose.Types.ObjectId(id) : id,
+      ),
+    };
+  }
+  return match;
+}
+
+export async function listTransactionIdsByDayAction(input: unknown) {
+  const parsed = transactionIdsByDaySchema.safeParse(input);
+  if (!parsed.success) {
+    return fail(parsed.error.issues[0]?.message ?? "Bộ lọc không hợp lệ");
+  }
+
+  const userId = await requireUserId();
+  const filter = await buildListFilter(userId, parsed.data);
+  const day = getDayRange(parsed.data.date);
+  intersectOccurredAt(filter, day.from, day.to);
+
+  const rows = await Transaction.find(filter).select("_id").lean();
+  return ok(rows.map((row) => String(row._id)));
+}
+
+export async function getCalendarStatsAction(input: unknown) {
+  const parsed = calendarStatsSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail(parsed.error.issues[0]?.message ?? "Khoảng ngày không hợp lệ");
+  }
+
+  const userId = await requireUserId();
+  const filter = await buildListFilter(userId, {
+    period: "custom",
+    from: parsed.data.from,
+    to: parsed.data.to,
+    keyword: parsed.data.keyword,
+    walletId: parsed.data.walletId,
+    categoryId: parsed.data.categoryId,
+  });
+  const match = toAggregateMatch(userId, filter);
+
+  const rows = await Transaction.aggregate<{
+    _id: string;
+    income: number;
+    expense: number;
+  }>([
+    { $match: match },
+    {
+      $group: {
+        _id: {
+          $dateToString: {
+            format: "%Y-%m-%d",
+            date: "$occurredAt",
+            timezone: "Asia/Ho_Chi_Minh",
+          },
+        },
+        income: {
+          $sum: { $cond: [{ $eq: ["$type", "income"] }, "$amount", 0] },
+        },
+        expense: {
+          $sum: { $cond: [{ $eq: ["$type", "expense"] }, "$amount", 0] },
+        },
+      },
+    },
+  ]);
+
+  return ok<CalendarDayStat[]>(
+    rows.map((row) => ({
+      date: row._id,
+      income: row.income,
+      expense: row.expense,
+      remaining: row.income - row.expense,
+    })),
+  );
+}
+
+export async function getTransactionTotalsAction(input: unknown) {
+  const parsed = transactionListSchema
+    .omit({ cursor: true, limit: true })
+    .safeParse(input);
+  if (!parsed.success) {
+    return fail(parsed.error.issues[0]?.message ?? "Bộ lọc không hợp lệ");
+  }
+
+  const userId = await requireUserId();
+  const filter = await buildListFilter(userId, parsed.data);
+  const match = toAggregateMatch(userId, filter);
+  const [row] = await Transaction.aggregate<{ income: number; expense: number }>([
+    { $match: match },
+    {
+      $group: {
+        _id: null,
+        income: {
+          $sum: { $cond: [{ $eq: ["$type", "income"] }, "$amount", 0] },
+        },
+        expense: {
+          $sum: { $cond: [{ $eq: ["$type", "expense"] }, "$amount", 0] },
+        },
+      },
+    },
+  ]);
+
+  return ok<TransactionTotals>({
+    income: row?.income ?? 0,
+    expense: row?.expense ?? 0,
+  });
+}
+
+export async function createTransactionAction(input: unknown) {
+  const parsed = transactionSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail(parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ");
+  }
+
+  const userId = await requireUserId();
+  const payload = parsed.data;
+
+  const created = await withMongoTransaction(async (session) => {
+    const docs = await Transaction.create(
+      [
+        {
+          userId: new mongoose.Types.ObjectId(userId),
+          type: payload.type,
+          amount: payload.amount,
+          walletId: toObjectId(payload.walletId),
+          fromWalletId: toObjectId(payload.fromWalletId),
+          toWalletId: toObjectId(payload.toWalletId),
+          categoryId: toObjectId(payload.categoryId),
+          occurredAt: new Date(payload.occurredAt),
+          note: payload.note ?? "",
+          receiptPath: payload.receiptPath ?? null,
+        },
+      ],
+      { session },
+    );
+    await applyBalanceDelta(session, userId, payload, 1);
+    return docs[0];
+  });
+
+  revalidatePath("/");
+  revalidatePath("/transactions");
+  revalidatePath("/wallets");
+  revalidatePath("/budgets");
+  revalidatePath("/reports");
+  return ok(serializeDoc<TransactionClient>(created));
+}
+
+export async function updateTransactionAction(input: unknown) {
+  const parsed = transactionUpdateSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail(parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ");
+  }
+
+  const userId = await requireUserId();
+  const existing = await Transaction.findOne({ _id: parsed.data.id, userId });
+  if (!existing) {
+    return fail("Không tìm thấy giao dịch");
+  }
+
+  await withMongoTransaction(async (session) => {
+    await applyBalanceDelta(
+      session,
+      userId,
+      {
+        type: existing.type,
+        amount: existing.amount,
+        walletId: existing.walletId ? String(existing.walletId) : null,
+        fromWalletId: existing.fromWalletId
+          ? String(existing.fromWalletId)
+          : null,
+        toWalletId: existing.toWalletId ? String(existing.toWalletId) : null,
+      },
+      -1,
+    );
+
+    existing.type = parsed.data.type;
+    existing.amount = parsed.data.amount;
+    existing.walletId = toObjectId(parsed.data.walletId);
+    existing.fromWalletId = toObjectId(parsed.data.fromWalletId);
+    existing.toWalletId = toObjectId(parsed.data.toWalletId);
+    existing.categoryId = toObjectId(parsed.data.categoryId);
+    existing.occurredAt = new Date(parsed.data.occurredAt);
+    existing.note = parsed.data.note ?? "";
+    existing.receiptPath = parsed.data.receiptPath ?? null;
+    await existing.save({ session });
+    await applyBalanceDelta(session, userId, parsed.data, 1);
+  });
+
+  revalidatePath("/");
+  revalidatePath("/transactions");
+  revalidatePath("/wallets");
+  revalidatePath("/budgets");
+  revalidatePath("/reports");
+  return ok();
+}
+
+export async function deleteTransactionsAction(input: unknown) {
+  const parsed = bulkDeleteSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail("Danh sách xóa không hợp lệ");
+  }
+
+  const userId = await requireUserId();
+  const txs = await Transaction.find({ _id: { $in: parsed.data.ids }, userId });
+
+  await withMongoTransaction(async (session) => {
+    for (const tx of txs) {
+      await applyBalanceDelta(
+        session,
+        userId,
+        {
+          type: tx.type,
+          amount: tx.amount,
+          walletId: tx.walletId ? String(tx.walletId) : null,
+          fromWalletId: tx.fromWalletId ? String(tx.fromWalletId) : null,
+          toWalletId: tx.toWalletId ? String(tx.toWalletId) : null,
+        },
+        -1,
+      );
+      await tx.deleteOne({ session });
+    }
+    return { deleted: txs.length };
+  });
+
+  revalidatePath("/");
+  revalidatePath("/transactions");
+  revalidatePath("/wallets");
+  revalidatePath("/budgets");
+  revalidatePath("/reports");
+  return ok({ deleted: txs.length });
+}
+
+export async function uploadReceiptAction(formData: FormData) {
+  const userId = await requireUserId();
+  const file = formData.get("file");
+  if (!(file instanceof File)) {
+    return fail("Chưa chọn tệp");
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    return fail("Ảnh tối đa 5MB");
+  }
+  const allowed = ["image/jpeg", "image/png", "image/webp"];
+  if (!allowed.includes(file.type)) {
+    return fail("Chỉ chấp nhận JPEG, PNG hoặc WebP");
+  }
+
+  const ext =
+    file.type === "image/png"
+      ? "png"
+      : file.type === "image/webp"
+        ? "webp"
+        : "jpg";
+  const filename = `${crypto.randomUUID()}.${ext}`;
+  const dir = path.join(process.cwd(), "uploads", userId);
+  await mkdir(dir, { recursive: true });
+  const buffer = Buffer.from(await file.arrayBuffer());
+  await writeFile(path.join(dir, filename), buffer);
+  return ok({ receiptPath: `${userId}/${filename}` });
+}

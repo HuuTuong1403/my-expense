@@ -1,0 +1,132 @@
+export type ThemeMode = "light" | "dark" | "system";
+export type WalletType = "cash" | "bank" | "ewallet" | "credit";
+export type CategoryKind = "income" | "expense";
+export type TransactionType = "income" | "expense" | "transfer";
+export type PeriodFilter =
+  | "this-month"
+  | "last-month"
+  | "this-quarter"
+  | "last-quarter"
+  | "this-year"
+  | "last-year"
+  | "custom"
+  | "all";
+
+export interface ActionResult<T = void> {
+  success: boolean;
+  error?: string;
+  data?: T;
+}
+
+export interface UserClient {
+  id: string;
+  email: string;
+  name: string;
+  theme: ThemeMode;
+  biometricEnabled: boolean;
+}
+
+export interface WalletClient {
+  id: string;
+  userId: string;
+  name: string;
+  type: WalletType;
+  icon: string;
+  color: string;
+  initialBalance: number;
+  currentBalance: number;
+  includeInTotal: boolean;
+  sortOrder: number;
+  isArchived: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CategoryClient {
+  id: string;
+  userId: string;
+  name: string;
+  kind: CategoryKind;
+  icon: string;
+  color: string;
+  parentId: string | null;
+  sortOrder: number;
+  isSystem: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TransactionClient {
+  id: string;
+  userId: string;
+  type: TransactionType;
+  amount: number;
+  walletId: string | null;
+  fromWalletId: string | null;
+  toWalletId: string | null;
+  categoryId: string | null;
+  occurredAt: string;
+  note: string;
+  receiptPath: string | null;
+  walletName?: string;
+  fromWalletName?: string;
+  toWalletName?: string;
+  categoryName?: string;
+  categoryIcon?: string;
+  categoryColor?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BudgetClient {
+  id: string;
+  userId: string;
+  categoryId: string;
+  year: number;
+  month: number;
+  amount: number;
+  spent: number;
+  categoryName?: string;
+  categoryIcon?: string;
+  categoryColor?: string;
+}
+
+export interface TransactionFilters {
+  period: PeriodFilter;
+  from?: string;
+  to?: string;
+  keyword?: string;
+  walletId?: string;
+  categoryId?: string;
+}
+
+export interface TransactionPage {
+  items: TransactionClient[];
+  nextCursor: string | null;
+}
+
+export interface CalendarDayStat {
+  date: string;
+  income: number;
+  expense: number;
+  remaining: number;
+}
+
+export interface TransactionTotals {
+  income: number;
+  expense: number;
+}
+
+export interface DashboardSummary {
+  totalAvailable: number;
+  creditDebt: number;
+  monthIncome: number;
+  monthExpense: number;
+  netCashFlow: number;
+  wallets: WalletClient[];
+  recentTransactions: TransactionClient[];
+  budgets: BudgetClient[];
+  expenseByCategory: { name: string; value: number; color: string }[];
+  incomeByCategory: { name: string; value: number; color: string }[];
+  monthlyTrend: { label: string; income: number; expense: number }[];
+}

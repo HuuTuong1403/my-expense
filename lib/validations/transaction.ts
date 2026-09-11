@@ -1,0 +1,87 @@
+import { z } from "zod";
+
+export const transactionSchema = z
+  .object({
+    type: z.enum(["income", "expense", "transfer"]),
+    amount: z.coerce.number().positive("Số tiền phải lớn hơn 0"),
+    walletId: z.string().optional().nullable(),
+    fromWalletId: z.string().optional().nullable(),
+    toWalletId: z.string().optional().nullable(),
+    categoryId: z.string().optional().nullable(),
+    occurredAt: z.string().min(1, "Ngày bắt buộc"),
+    note: z.string().max(1000).optional().default(""),
+    receiptPath: z.string().optional().nullable(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.type === "transfer") {
+      if (!value.fromWalletId || !value.toWalletId) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Cần chọn ví nguồn và ví đích",
+          path: ["fromWalletId"],
+        });
+      }
+      if (value.fromWalletId && value.fromWalletId === value.toWalletId) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Hai ví phải khác nhau",
+          path: ["toWalletId"],
+        });
+      }
+    } else {
+      if (!value.walletId) {
+        ctx.addIssue({ code: "custom", message: "Cần chọn ví", path: ["walletId"] });
+      }
+      if (!value.categoryId) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Cần chọn danh mục",
+          path: ["categoryId"],
+        });
+      }
+    }
+  });
+
+export const transactionUpdateSchema = transactionSchema.and(
+  z.object({ id: z.string().min(1) })
+);
+
+export const transactionListSchema = z.object({
+  period: z
+    .enum([
+      "this-month",
+      "last-month",
+      "this-quarter",
+      "last-quarter",
+      "this-year",
+      "last-year",
+      "custom",
+      "all",
+    ])
+    .default("this-month"),
+  from: z.string().optional(),
+  to: z.string().optional(),
+  keyword: z.string().optional(),
+  walletId: z.string().optional(),
+  categoryId: z.string().optional(),
+  cursor: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+export const bulkDeleteSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1),
+});
+
+export const transactionIdsByDaySchema = transactionListSchema
+  .omit({ cursor: true, limit: true })
+  .extend({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày không hợp lệ"),
+  });
+
+export const calendarStatsSchema = z.object({
+  from: z.string().min(1),
+  to: z.string().min(1),
+  keyword: z.string().optional(),
+  walletId: z.string().optional(),
+  categoryId: z.string().optional(),
+});

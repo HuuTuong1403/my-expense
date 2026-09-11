@@ -1,0 +1,44 @@
+import { NextResponse } from "next/server";
+import { auth } from "@/auth";
+
+const AUTH_PATHS = ["/login", "/register", "/forgot-password", "/reset-password"];
+
+export const proxy = auth((request) => {
+  const { nextUrl } = request;
+  const isLoggedIn = Boolean(request.auth);
+  const pathname = nextUrl.pathname;
+  const isAuthPath = AUTH_PATHS.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`)
+  );
+
+  if (pathname.startsWith("/api/auth")) {
+    return NextResponse.next();
+  }
+
+  if (isAuthPath) {
+    if (isLoggedIn) {
+      return NextResponse.redirect(new URL("/", nextUrl));
+    }
+    return NextResponse.next();
+  }
+
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.next();
+  }
+
+  if (!isLoggedIn) {
+    const loginUrl = new URL("/login", nextUrl);
+    loginUrl.searchParams.set("callbackUrl", pathname);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  return NextResponse.next();
+});
+
+export const config = {
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+  ],
+};
+
+export default proxy;
