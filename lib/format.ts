@@ -63,6 +63,15 @@ export const WALLET_TYPE_LABEL: Record<string, string> = {
   bank: "Ngân hàng",
   ewallet: "Ví điện tử",
   credit: "Thẻ tín dụng",
+  savings: "Tiết kiệm",
+};
+
+/** User-facing wallet types (exclude internal savings wallets). */
+export const SPENDING_WALLET_TYPE_LABEL: Record<string, string> = {
+  cash: "Tiền mặt",
+  bank: "Ngân hàng",
+  ewallet: "Ví điện tử",
+  credit: "Thẻ tín dụng",
 };
 
 export const TRANSACTION_TYPE_LABEL: Record<string, string> = {

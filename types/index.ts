@@ -1,5 +1,6 @@
 export type ThemeMode = "light" | "dark" | "system";
-export type WalletType = "cash" | "bank" | "ewallet" | "credit";
+export type WalletType = "cash" | "bank" | "ewallet" | "credit" | "savings";
+export type SavingsAccountStatus = "active" | "closed";
 export type CategoryKind = "income" | "expense";
 export type TransactionType = "income" | "expense" | "transfer";
 export type PeriodFilter =
@@ -89,6 +90,25 @@ export interface BudgetClient {
   categoryName?: string;
   categoryIcon?: string;
   categoryColor?: string;
+}
+
+export interface SavingsAccountClient {
+  id: string;
+  userId: string;
+  walletId: string;
+  name: string;
+  bankName: string;
+  interestRate: number;
+  termMonths: number;
+  startDate: string;
+  maturityDate: string;
+  status: SavingsAccountStatus;
+  note: string;
+  currentBalance: number;
+  expectedInterest: number;
+  daysRemaining: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface TransactionFilters {

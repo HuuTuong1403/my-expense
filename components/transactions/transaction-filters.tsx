@@ -2,7 +2,7 @@
 
 import { format } from "date-fns";
 import { PERIOD_LABEL } from "@/lib/format";
-import type { CategoryClient, PeriodFilter, WalletClient } from "@/types";
+import type { CategoryClient, PeriodFilter } from "@/types";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -19,14 +19,12 @@ export interface TransactionFilterState {
   from?: string;
   to?: string;
   keyword: string;
-  walletId: string;
   categoryId: string;
 }
 
 interface TransactionFiltersProps {
   value: TransactionFilterState;
   onChange: (value: TransactionFilterState) => void;
-  wallets: WalletClient[];
   categories: CategoryClient[];
   hidePeriod?: boolean;
 }
@@ -34,12 +32,11 @@ interface TransactionFiltersProps {
 export function TransactionFilters({
   value,
   onChange,
-  wallets,
   categories,
   hidePeriod = false,
 }: TransactionFiltersProps) {
   return (
-    <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-5">
+    <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-4">
       <Input
         placeholder="Tìm ghi chú..."
         value={value.keyword}
@@ -79,24 +76,6 @@ export function TransactionFilters({
           }
         />
       ) : null}
-      <Select
-        value={value.walletId || "all"}
-        onValueChange={(walletId) =>
-          onChange({ ...value, walletId: walletId === "all" ? "" : walletId })
-        }
-      >
-        <SelectTrigger className="w-full">
-          <SelectValue placeholder="Tất cả ví" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">Tất cả ví</SelectItem>
-          {wallets.map((wallet) => (
-            <SelectItem key={wallet.id} value={wallet.id}>
-              {wallet.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
       <CategoryTreeSelect
         categories={categories}
         value={value.categoryId || "all"}

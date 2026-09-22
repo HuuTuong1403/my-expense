@@ -24,7 +24,7 @@ import {
 import { IconPicker } from "@/components/icon-picker";
 import { AmountInput, parseAmountInput } from "@/components/amount-input";
 import { createWalletAction, updateWalletAction } from "@/actions/wallets";
-import { WALLET_TYPE_LABEL } from "@/lib/format";
+import { SPENDING_WALLET_TYPE_LABEL } from "@/lib/format";
 import type { WalletClient, WalletType } from "@/types";
 
 interface WalletDialogProps {
@@ -110,7 +110,7 @@ export function WalletDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {Object.entries(WALLET_TYPE_LABEL).map(([key, label]) => (
+                {Object.entries(SPENDING_WALLET_TYPE_LABEL).map(([key, label]) => (
                   <SelectItem key={key} value={key}>
                     {label}
                   </SelectItem>

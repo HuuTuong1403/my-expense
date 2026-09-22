@@ -24,8 +24,9 @@ import {
   listTransactionIdsByDayAction,
   listTransactionsAction,
 } from "@/actions/transactions";
-import { listWallets } from "@/actions/wallets";
 import { listCategories } from "@/actions/categories";
+import { useSelectedWallet } from "@/components/wallets/selected-wallet-context";
+import { useDebounce } from "@/hooks/use-debounce";
 import { formatTime, formatVnd, formatWeekdayDate, TRANSACTION_TYPE_LABEL } from "@/lib/format";
 import { toVnDateKey } from "@/lib/date-range";
 import { cn } from "@/lib/utils";
@@ -34,7 +35,6 @@ import type { TransactionClient } from "@/types";
 const DEFAULT_FILTER: TransactionFilterState = {
   period: "this-month",
   keyword: "",
-  walletId: "",
   categoryId: "",
 };
 
@@ -69,6 +69,7 @@ function groupByDay(items: TransactionClient[]): DayGroup[] {
 
 export function TransactionList() {
   const queryClient = useQueryClient();
+  const { selectedWalletId } = useSelectedWallet();
   const [filters, setFilters] = useState<TransactionFilterState>(DEFAULT_FILTER);
   const [view, setView] = useState<"list" | "calendar">("list");
   const [selected, setSelected] = useState<string[]>([]);
@@ -78,13 +79,22 @@ export function TransactionList() {
   const [importOpen, setImportOpen] = useState(false);
   const sentinel = useRef<HTMLDivElement>(null);
 
-  const walletsQuery = useQuery({ queryKey: ["wallets"], queryFn: () => listWallets(false) });
+  const debouncedKeyword = useDebounce(filters.keyword, 300);
+  const queryFilters = useMemo(
+    () => ({
+      ...filters,
+      keyword: debouncedKeyword,
+      walletId: selectedWalletId,
+    }),
+    [filters, debouncedKeyword, selectedWalletId],
+  );
+
   const categoriesQuery = useQuery({ queryKey: ["categories"], queryFn: listCategories });
 
   const totalsQuery = useQuery({
-    queryKey: ["transaction-totals", filters],
+    queryKey: ["transaction-totals", queryFilters],
     queryFn: async () => {
-      const result = await getTransactionTotalsAction(filters);
+      const result = await getTransactionTotalsAction(queryFilters);
       if (!result.success) {
         throw new Error(result.error);
       }
@@ -93,11 +103,11 @@ export function TransactionList() {
   });
 
   const listQuery = useInfiniteQuery({
-    queryKey: ["transactions", filters],
+    queryKey: ["transactions", queryFilters],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
       const result = await listTransactionsAction({
-        ...filters,
+        ...queryFilters,
         cursor: pageParam,
       });
       if (!result.success) {
@@ -151,7 +161,10 @@ export function TransactionList() {
 
   async function toggleDay(dateKey: string, checked: boolean) {
     setPendingDay(dateKey);
-    const result = await listTransactionIdsByDayAction({ ...filters, date: dateKey });
+    const result = await listTransactionIdsByDayAction({
+      ...queryFilters,
+      date: dateKey,
+    });
     setPendingDay(null);
     if (!result.success) {
       toast.error(result.error ?? "Không lấy được giao dịch của ngày");
@@ -170,13 +183,13 @@ export function TransactionList() {
   function exportUrl(format: "xlsx" | "csv") {
     const params = new URLSearchParams({
       format,
-      period: filters.period,
-      keyword: filters.keyword,
-      walletId: filters.walletId,
-      categoryId: filters.categoryId,
+      period: queryFilters.period,
+      keyword: queryFilters.keyword,
+      walletId: queryFilters.walletId,
+      categoryId: queryFilters.categoryId,
     });
-    if (filters.from) params.set("from", filters.from);
-    if (filters.to) params.set("to", filters.to);
+    if (queryFilters.from) params.set("from", queryFilters.from);
+    if (queryFilters.to) params.set("to", queryFilters.to);
     return `/api/export/transactions?${params.toString()}`;
   }
 
@@ -200,7 +213,6 @@ export function TransactionList() {
       <TransactionFilters
         value={filters}
         onChange={setFilters}
-        wallets={walletsQuery.data ?? []}
         categories={categoriesQuery.data ?? []}
         hidePeriod={view === "calendar"}
       />
@@ -400,9 +412,9 @@ export function TransactionList() {
         </>
       ) : (
         <TransactionCalendar
-          keyword={filters.keyword}
-          walletId={filters.walletId}
-          categoryId={filters.categoryId}
+          keyword={queryFilters.keyword}
+          walletId={queryFilters.walletId}
+          categoryId={queryFilters.categoryId}
           onSelectDay={(date) => {
             setFilters({
               ...filters,

@@ -14,11 +14,17 @@ import {
 import { applyBalanceDelta, withMongoTransaction } from "@/lib/balance";
 import type { WalletClient } from "@/types";
 
-export async function listWallets(includeArchived = false) {
+export async function listWallets(
+  includeArchived = false,
+  options: { includeSavings?: boolean } = {},
+) {
   const userId = await requireUserId();
   const filter: Record<string, unknown> = { userId };
   if (!includeArchived) {
     filter.isArchived = false;
+  }
+  if (!options.includeSavings) {
+    filter.type = { $ne: "savings" };
   }
   const wallets = await Wallet.find(filter)
     .sort({ sortOrder: 1, createdAt: 1 })
@@ -27,13 +33,14 @@ export async function listWallets(includeArchived = false) {
 }
 
 export async function getWalletTotals() {
-  const wallets = await listWallets(false);
-  const totalAvailable = wallets
+  const all = await listWallets(false, { includeSavings: true });
+  const totalAvailable = all
     .filter((wallet) => wallet.includeInTotal)
     .reduce((sum, wallet) => sum + wallet.currentBalance, 0);
-  const creditDebt = wallets
+  const creditDebt = all
     .filter((wallet) => wallet.type === "credit")
     .reduce((sum, wallet) => sum + Math.max(0, -wallet.currentBalance), 0);
+  const wallets = all.filter((wallet) => wallet.type !== "savings");
   return { wallets, totalAvailable, creditDebt };
 }
 

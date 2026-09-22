@@ -9,15 +9,67 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { NavLinks } from "@/components/layout/nav-links";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { formatVnd } from "@/lib/format";
 import { TransactionDialog } from "@/components/transactions/transaction-dialog";
+import { useSelectedWallet } from "@/components/wallets/selected-wallet-context";
 
 interface AppShellProps {
   children: React.ReactNode;
   totalAvailable: number;
   userName?: string | null;
+}
+
+function WalletSwitcher({ className }: { className?: string }) {
+  const { selectedWalletId, setSelectedWalletId, wallets } = useSelectedWallet();
+
+  return (
+    <div className={className}>
+      <p className="mb-1.5 px-2 text-xs font-medium text-muted-foreground">
+        Ví đang xem
+      </p>
+      <Select
+        value={selectedWalletId || "all"}
+        onValueChange={(value) =>
+          setSelectedWalletId(value === "all" ? "" : value)
+        }
+      >
+        <SelectTrigger className="w-full">
+          <SelectValue placeholder="Tất cả ví" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Tất cả ví</SelectItem>
+          {wallets.map((wallet) => (
+            <SelectItem key={wallet.id} value={wallet.id}>
+              {wallet.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+function HeaderBalance({ totalAvailable }: { totalAvailable: number }) {
+  const { selectedWalletId, wallets } = useSelectedWallet();
+  const selected = wallets.find((wallet) => wallet.id === selectedWalletId);
+  const label = selected ? selected.name : "Tài sản khả dụng";
+  const amount = selected ? selected.currentBalance : totalAvailable;
+
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-base font-semibold">{formatVnd(amount)}</p>
+    </div>
+  );
 }
 
 export function AppShell({
@@ -42,6 +94,7 @@ export function AppShell({
             </p>
           </div>
         </div>
+        <WalletSwitcher className="mb-4" />
         <NavLinks />
       </aside>
 
@@ -56,12 +109,7 @@ export function AppShell({
             >
               <Menu className="size-4" />
             </Button>
-            <div>
-              <p className="text-xs text-muted-foreground">Tài sản khả dụng</p>
-              <p className="text-base font-semibold">
-                {formatVnd(totalAvailable)}
-              </p>
-            </div>
+            <HeaderBalance totalAvailable={totalAvailable} />
           </div>
           <Button onClick={() => setTxOpen(true)}>Thêm giao dịch</Button>
         </header>
@@ -73,6 +121,7 @@ export function AppShell({
           <SheetHeader>
             <SheetTitle>Sổ thu chi</SheetTitle>
           </SheetHeader>
+          <WalletSwitcher className="mb-4 px-2" />
           <NavLinks className="px-2" onNavigate={() => setOpen(false)} />
         </SheetContent>
       </Sheet>
