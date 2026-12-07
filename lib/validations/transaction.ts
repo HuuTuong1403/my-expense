@@ -104,7 +104,10 @@ export const bulkCreateSchema = z.object({
 
 export const bulkUpdateSchema = z
   .object({
-    ids: z.array(z.string().min(1)).min(1).max(500),
+    ids: z
+      .array(z.string().min(1))
+      .min(1, "Chưa chọn giao dịch")
+      .max(500, "Chỉ sửa tối đa 500 giao dịch mỗi lần"),
     categoryId: z.string().min(1).optional(),
     date: z
       .string()

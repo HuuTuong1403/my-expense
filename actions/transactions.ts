@@ -32,8 +32,8 @@ import {
   transactionUpdateSchema,
 } from "@/lib/validations/transaction";
 import type { CalendarDayStat, TransactionClient, TransactionPage, TransactionTotals } from "@/types";
-import { getDayRange, setVnDatePart } from "@/lib/date-range";
-import { applyNoteEdit } from "@/lib/bulk-edit";
+import { getDayRange } from "@/lib/date-range";
+import { planBulkEdit } from "@/lib/bulk-edit";
 import {
   destroyReceipt,
   resolveReceipt,
@@ -578,19 +578,29 @@ export async function bulkUpdateTransactionsAction(input: unknown) {
     }
   }
 
+  // Computed once, outside the transaction: a retried transaction must
+  // re-apply the same values, not append the note a second time.
+  const plans = txs.map((tx) => ({
+    id: tx._id,
+    plan: planBulkEdit(tx, { categoryId, date, note }),
+  }));
+
   try {
     await withMongoTransaction(async (session) => {
-      for (const tx of txs) {
-        if (categoryId) {
-          tx.categoryId = new mongoose.Types.ObjectId(categoryId);
-        }
-        if (date) {
-          tx.occurredAt = setVnDatePart(tx.occurredAt, date);
-        }
-        if (note) {
-          tx.note = applyNoteEdit(tx.note ?? "", note);
-        }
-        await tx.save({ session });
+      for (const { id, plan } of plans) {
+        const { categoryId: planCategoryId, ...rest } = plan;
+        await Transaction.updateOne(
+          { _id: id, userId },
+          {
+            $set: {
+              ...rest,
+              ...(planCategoryId
+                ? { categoryId: new mongoose.Types.ObjectId(planCategoryId) }
+                : {}),
+            },
+          },
+          { session },
+        );
       }
     });
   } catch (error) {
