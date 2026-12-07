@@ -153,9 +153,7 @@ Cột: Loại (toggle Chi/Thu) · Số tiền (`AmountInput`) · Danh mục (`Ca
 
 ### 3.5 Vitest
 
-- Thêm devDependency `vitest`; script `"test": "vitest run"`; `vitest.config.ts` với alias `@` → gốc repo, môi trường `node`.
-- Phạm vi test: `lib/amount-expression.ts`, `lib/receipt-image.ts` (Spec A).
-- Cập nhật mục "Lệnh thường dùng" trong `CLAUDE.md`.
+- Vitest được cài ở plan của Spec A (`docs/superpowers/plans/2026-12-07-cloudinary-receipt-upload.md`, Task 1) để Spec A có test ngay; spec này chỉ thêm test cho `lib/` của mình (`amount-expression`, `default-wallet`, `category-hint`, `bulk-rows`).
 
 ## 4. Ngoài phạm vi
 
