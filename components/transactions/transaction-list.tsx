@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CalendarDays, Download, FileSpreadsheet, List, Trash2, Upload } from "lucide-react";
+import { CalendarDays, Download, FileSpreadsheet, List, Paperclip, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -367,10 +367,33 @@ export function TransactionList() {
                             />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate font-medium">
-                              {item.type === "transfer"
-                                ? `${item.fromWalletName} → ${item.toWalletName}`
-                                : item.categoryName}
+                            <p className="flex items-center gap-1.5 font-medium">
+                              <span className="truncate">
+                                {item.type === "transfer"
+                                  ? `${item.fromWalletName} → ${item.toWalletName}`
+                                  : item.categoryName}
+                              </span>
+                              {item.receiptUrl ? (
+                                <span
+                                  role="link"
+                                  tabIndex={0}
+                                  title="Xem ảnh hoá đơn"
+                                  className="shrink-0 text-muted-foreground hover:text-foreground"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    window.open(item.receiptUrl ?? "", "_blank", "noopener");
+                                  }}
+                                  onKeyDown={(event) => {
+                                    if (event.key === "Enter") {
+                                      event.stopPropagation();
+                                      event.preventDefault();
+                                      window.open(item.receiptUrl ?? "", "_blank", "noopener");
+                                    }
+                                  }}
+                                >
+                                  <Paperclip className="size-3.5" />
+                                </span>
+                              ) : null}
                             </p>
                             <p className="truncate text-xs text-muted-foreground">
                               {formatTime(item.occurredAt)}

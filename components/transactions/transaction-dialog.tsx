@@ -30,6 +30,7 @@ import {
 import { CategoryTreeSelect } from "@/components/category-tree-select";
 import { AmountInput, parseAmountInput } from "@/components/amount-input";
 import { DatePicker } from "@/components/date-picker";
+import { ImageUpload } from "@/components/image-upload";
 import {
   TimeInput,
   applyDatePart,
@@ -79,6 +80,7 @@ export function TransactionDialog({
     toReceipt(transaction),
   );
   const [pending, setPending] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   const walletsQuery = useQuery({
     queryKey: ["wallets"],
@@ -232,12 +234,19 @@ export function TransactionDialog({
               rows={3}
             />
           </Field>
+          <Field label="Hóa đơn">
+            <ImageUpload
+              value={receipt}
+              onChange={setReceipt}
+              onUploadingChange={setUploading}
+            />
+          </Field>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Hủy
           </Button>
-          <Button onClick={onSubmit} disabled={pending}>
+          <Button onClick={onSubmit} disabled={pending || uploading}>
             {pending ? "Đang lưu..." : "Lưu"}
           </Button>
         </DialogFooter>
