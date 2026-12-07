@@ -1,0 +1,97 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  isOwnedReceipt,
+  receiptFolder,
+  signReceiptUpload,
+} from "@/lib/cloudinary";
+
+const BASE = "https://res.cloudinary.com/demo/image/upload/v1";
+
+beforeEach(() => {
+  process.env.CLOUDINARY_CLOUD_NAME = "demo";
+  process.env.CLOUDINARY_API_KEY = "key123";
+  process.env.CLOUDINARY_API_SECRET = "secret456";
+});
+
+describe("receiptFolder", () => {
+  it("scopes receipts per user", () => {
+    expect(receiptFolder("u1")).toBe("my-expense/receipts/u1");
+  });
+});
+
+describe("isOwnedReceipt", () => {
+  it("accepts no receipt at all", () => {
+    expect(isOwnedReceipt("u1", { url: null, publicId: null })).toBe(true);
+    expect(isOwnedReceipt("u1", {})).toBe(true);
+  });
+
+  it("accepts the user's own receipt", () => {
+    expect(
+      isOwnedReceipt("u1", {
+        url: `${BASE}/my-expense/receipts/u1/a.jpg`,
+        publicId: "my-expense/receipts/u1/a",
+      }),
+    ).toBe(true);
+  });
+
+  it("rejects another user's folder", () => {
+    expect(
+      isOwnedReceipt("u1", {
+        url: `${BASE}/my-expense/receipts/u2/a.jpg`,
+        publicId: "my-expense/receipts/u2/a",
+      }),
+    ).toBe(false);
+  });
+
+  it("rejects a folder that only shares the prefix", () => {
+    expect(
+      isOwnedReceipt("u1", {
+        url: `${BASE}/my-expense/receipts/u1evil/a.jpg`,
+        publicId: "my-expense/receipts/u1evil/a",
+      }),
+    ).toBe(false);
+  });
+
+  it("rejects a URL outside this Cloudinary cloud", () => {
+    expect(
+      isOwnedReceipt("u1", {
+        url: "https://evil.com/a.jpg",
+        publicId: "my-expense/receipts/u1/a",
+      }),
+    ).toBe(false);
+    expect(
+      isOwnedReceipt("u1", {
+        url: "https://res.cloudinary.com/other/image/upload/v1/my-expense/receipts/u1/a.jpg",
+        publicId: "my-expense/receipts/u1/a",
+      }),
+    ).toBe(false);
+  });
+
+  it("rejects when only one of url / publicId is set", () => {
+    expect(
+      isOwnedReceipt("u1", {
+        url: `${BASE}/my-expense/receipts/u1/a.jpg`,
+        publicId: null,
+      }),
+    ).toBe(false);
+    expect(
+      isOwnedReceipt("u1", { url: null, publicId: "my-expense/receipts/u1/a" }),
+    ).toBe(false);
+  });
+});
+
+describe("signReceiptUpload", () => {
+  it("returns a signature for the user's folder", () => {
+    const signed = signReceiptUpload("u1");
+    expect(signed.folder).toBe("my-expense/receipts/u1");
+    expect(signed.cloudName).toBe("demo");
+    expect(signed.apiKey).toBe("key123");
+    expect(typeof signed.timestamp).toBe("number");
+    expect(signed.signature).toMatch(/^[0-9a-f]{40}$/);
+  });
+
+  it("throws when Cloudinary is not configured", () => {
+    delete process.env.CLOUDINARY_API_SECRET;
+    expect(() => signReceiptUpload("u1")).toThrow("CLOUDINARY_NOT_CONFIGURED");
+  });
+});
