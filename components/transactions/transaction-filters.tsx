@@ -12,14 +12,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DateRangePicker } from "@/components/date-range-picker";
-import { CategoryTreeSelect } from "@/components/category-tree-select";
+import { CategoryMultiSelect } from "@/components/category-multi-select";
 
 export interface TransactionFilterState {
   period: PeriodFilter;
   from?: string;
   to?: string;
   keyword: string;
-  categoryId: string;
+  categoryIds: string[];
 }
 
 interface TransactionFiltersProps {
@@ -76,17 +76,10 @@ export function TransactionFilters({
           }
         />
       ) : null}
-      <CategoryTreeSelect
+      <CategoryMultiSelect
         categories={categories}
-        value={value.categoryId || "all"}
-        onChange={(categoryId) =>
-          onChange({
-            ...value,
-            categoryId: categoryId === "all" ? "" : categoryId,
-          })
-        }
-        placeholder="Tất cả danh mục"
-        extraOptions={[{ value: "all", label: "Tất cả danh mục" }]}
+        value={value.categoryIds}
+        onChange={(categoryIds) => onChange({ ...value, categoryIds })}
       />
     </div>
   );

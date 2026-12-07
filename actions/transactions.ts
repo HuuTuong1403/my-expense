@@ -166,7 +166,7 @@ export async function getCalendarStatsAction(input: unknown) {
     to: parsed.data.to,
     keyword: parsed.data.keyword,
     walletId: parsed.data.walletId,
-    categoryId: parsed.data.categoryId,
+    categoryIds: parsed.data.categoryIds,
   });
   const match = toAggregateMatch(userId, filter);
 

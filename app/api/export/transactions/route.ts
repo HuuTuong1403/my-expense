@@ -22,7 +22,9 @@ export async function GET(request: NextRequest) {
     to: searchParams.get("to") ?? undefined,
     keyword: searchParams.get("keyword") ?? undefined,
     walletId: searchParams.get("walletId") ?? undefined,
-    categoryId: searchParams.get("categoryId") ?? undefined,
+    categoryIds: (searchParams.get("categoryIds") ?? "")
+      .split(",")
+      .filter(Boolean),
   });
 
   const rows = await Transaction.find(filter).sort({ occurredAt: -1 }).lean();

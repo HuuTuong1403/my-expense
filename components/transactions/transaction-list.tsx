@@ -35,7 +35,7 @@ import type { TransactionClient } from "@/types";
 const DEFAULT_FILTER: TransactionFilterState = {
   period: "this-month",
   keyword: "",
-  categoryId: "",
+  categoryIds: [],
 };
 
 interface DayGroup {
@@ -186,8 +186,10 @@ export function TransactionList() {
       period: queryFilters.period,
       keyword: queryFilters.keyword,
       walletId: queryFilters.walletId,
-      categoryId: queryFilters.categoryId,
     });
+    if (queryFilters.categoryIds.length > 0) {
+      params.set("categoryIds", queryFilters.categoryIds.join(","));
+    }
     if (queryFilters.from) params.set("from", queryFilters.from);
     if (queryFilters.to) params.set("to", queryFilters.to);
     return `/api/export/transactions?${params.toString()}`;
@@ -437,7 +439,7 @@ export function TransactionList() {
         <TransactionCalendar
           keyword={queryFilters.keyword}
           walletId={queryFilters.walletId}
-          categoryId={queryFilters.categoryId}
+          categoryIds={queryFilters.categoryIds}
           onSelectDay={(date) => {
             setFilters({
               ...filters,

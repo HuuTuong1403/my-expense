@@ -17,7 +17,7 @@ export async function buildListFilter(
     to?: string;
     keyword?: string;
     walletId?: string;
-    categoryId?: string;
+    categoryIds?: string[];
   },
 ) {
   const filter: Record<string, unknown> = { userId };
@@ -38,12 +38,18 @@ export async function buildListFilter(
       { toWalletId: input.walletId },
     ];
   }
-  if (input.categoryId) {
+  const categoryIds = (input.categoryIds ?? []).filter((id) =>
+    mongoose.isValidObjectId(id),
+  );
+  if (categoryIds.length > 0) {
+    // Selecting a parent includes its children.
     const children = await Category.find({
       userId,
-      parentId: input.categoryId,
+      parentId: { $in: categoryIds },
     }).select("_id");
-    const ids = [input.categoryId, ...children.map((item) => item._id)];
+    const ids = [
+      ...new Set([...categoryIds, ...children.map((item) => String(item._id))]),
+    ];
     filter.categoryId = { $in: ids };
   }
   return filter;

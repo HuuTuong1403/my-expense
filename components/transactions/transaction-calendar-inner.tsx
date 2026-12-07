@@ -16,20 +16,20 @@ import type { CalendarDayStat } from "@/types";
 interface TransactionCalendarInnerProps {
   keyword: string;
   walletId: string;
-  categoryId: string;
+  categoryIds: string[];
   onSelectDay: (date: string) => void;
 }
 
 export function TransactionCalendarInner({
   keyword,
   walletId,
-  categoryId,
+  categoryIds,
   onSelectDay,
 }: TransactionCalendarInnerProps) {
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
 
   const statsQuery = useQuery({
-    queryKey: ["calendar-stats", range, keyword, walletId, categoryId],
+    queryKey: ["calendar-stats", range, keyword, walletId, categoryIds],
     enabled: Boolean(range),
     queryFn: async () => {
       if (!range) {
@@ -40,7 +40,7 @@ export function TransactionCalendarInner({
         to: range.to,
         keyword,
         walletId,
-        categoryId,
+        categoryIds,
       });
       if (!result.success) {
         throw new Error(result.error);

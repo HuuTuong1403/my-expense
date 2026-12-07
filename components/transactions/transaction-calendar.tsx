@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 interface TransactionCalendarProps {
   keyword: string;
   walletId: string;
-  categoryId: string;
+  categoryIds: string[];
   onSelectDay: (date: string) => void;
 }
 
