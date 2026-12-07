@@ -12,8 +12,7 @@ export interface ITransaction {
   categoryId: mongoose.Types.ObjectId | null;
   occurredAt: Date;
   note: string;
-  receiptUrl: string | null;
-  receiptPublicId: string | null;
+  receipts: { url: string; publicId: string }[];
 }
 
 const TransactionSchema = new Schema<ITransaction>(
@@ -32,8 +31,15 @@ const TransactionSchema = new Schema<ITransaction>(
     categoryId: { type: Schema.Types.ObjectId, ref: "Category", default: null },
     occurredAt: { type: Date, required: true },
     note: { type: String, default: "" },
-    receiptUrl: { type: String, default: null },
-    receiptPublicId: { type: String, default: null },
+    receipts: {
+      type: [
+        new Schema(
+          { url: { type: String, required: true }, publicId: { type: String, required: true } },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
   },
   { timestamps: true },
 );

@@ -386,7 +386,7 @@ export function TransactionList() {
                                   ? `${item.fromWalletName} → ${item.toWalletName}`
                                   : item.categoryName}
                               </span>
-                              {item.receiptUrl ? (
+                              {item.receipts.length > 0 ? (
                                 <span
                                   role="link"
                                   tabIndex={0}
@@ -394,13 +394,13 @@ export function TransactionList() {
                                   className="shrink-0 text-muted-foreground hover:text-foreground"
                                   onClick={(event) => {
                                     event.stopPropagation();
-                                    window.open(item.receiptUrl ?? "", "_blank", "noopener");
+                                    window.open(item.receipts[0]?.url ?? "", "_blank", "noopener");
                                   }}
                                   onKeyDown={(event) => {
                                     if (event.key === "Enter") {
                                       event.stopPropagation();
                                       event.preventDefault();
-                                      window.open(item.receiptUrl ?? "", "_blank", "noopener");
+                                      window.open(item.receipts[0]?.url ?? "", "_blank", "noopener");
                                     }
                                   }}
                                 >

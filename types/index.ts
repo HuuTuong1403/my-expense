@@ -1,3 +1,5 @@
+import type { ReceiptImage } from "@/lib/receipt-image";
+
 export type ThemeMode = "light" | "dark" | "system";
 export type WalletType = "cash" | "bank" | "ewallet" | "credit" | "savings";
 export type SavingsAccountStatus = "active" | "closed";
@@ -69,8 +71,7 @@ export interface TransactionClient {
   categoryId: string | null;
   occurredAt: string;
   note: string;
-  receiptUrl: string | null;
-  receiptPublicId: string | null;
+  receipts: ReceiptImage[];
   walletName?: string;
   fromWalletName?: string;
   toWalletName?: string;

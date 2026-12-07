@@ -76,6 +76,9 @@ export async function hydrateTransactions(
     const category = tx.categoryId ? categoryMap.get(tx.categoryId) : undefined;
     return {
       ...tx,
+      // Lean rows skip schema defaults: transactions saved before receipts[]
+      // existed have no field at all.
+      receipts: Array.isArray(tx.receipts) ? tx.receipts : [],
       walletName: wallet?.name,
       fromWalletName: from?.name,
       toWalletName: to?.name,

@@ -13,7 +13,7 @@ export interface BulkRow {
   occurredAt: Date;
   dateTouched: boolean;
   note: string;
-  receipt: ReceiptImage | null;
+  receipts: ReceiptImage[];
   uploading: boolean;
 }
 
@@ -32,14 +32,14 @@ export function createRow(defaults: { walletId: string; occurredAt: Date }): Bul
     occurredAt: defaults.occurredAt,
     dateTouched: false,
     note: "",
-    receipt: null,
+    receipts: [],
     uploading: false,
   };
 }
 
 export function isBlankRow(row: BulkRow): boolean {
   return (
-    row.amount === "" && !row.categoryId && !row.note.trim() && !row.receipt
+    row.amount === "" && !row.categoryId && !row.note.trim() && row.receipts.length === 0
   );
 }
 
@@ -63,8 +63,7 @@ export function toPayloads(rows: BulkRow[]): {
       categoryId: row.categoryId,
       occurredAt: row.occurredAt.toISOString(),
       note: row.note,
-      receiptUrl: row.receipt?.url ?? null,
-      receiptPublicId: row.receipt?.publicId ?? null,
+      receipts: row.receipts,
     });
     indexMap.push(index);
   });

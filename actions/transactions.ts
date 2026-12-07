@@ -36,20 +36,18 @@ import { getDayRange } from "@/lib/date-range";
 import { planBulkEdit } from "@/lib/bulk-edit";
 import {
   destroyReceipt,
-  resolveReceipt,
+  resolveReceipts,
   signReceiptUpload,
 } from "@/lib/cloudinary";
+import { removedReceiptIds, type ReceiptImage } from "@/lib/receipt-image";
 
-function resolveReceiptOrFail(
+function resolveReceiptsOrFail(
   userId: string,
-  input: { receiptUrl?: string | null; receiptPublicId?: string | null },
-) {
+  input: { receipts: { url: string; publicId: string }[] },
+): { receipts: ReceiptImage[] } | { error: string } {
   try {
-    const receipt = resolveReceipt(userId, {
-      url: input.receiptUrl,
-      publicId: input.receiptPublicId,
-    });
-    return receipt ? { receipt } : { error: "Ảnh hoá đơn không hợp lệ" };
+    const receipts = resolveReceipts(userId, input.receipts);
+    return receipts ? { receipts } : { error: "Ảnh hoá đơn không hợp lệ" };
   } catch {
     return { error: "Chưa cấu hình Cloudinary" };
   }
@@ -247,8 +245,8 @@ export async function createTransactionAction(input: unknown) {
 
   const userId = await requireUserId();
   const payload = parsed.data;
-  const resolved = resolveReceiptOrFail(userId, payload);
-  if (!resolved.receipt) {
+  const resolved = resolveReceiptsOrFail(userId, payload);
+  if ("error" in resolved) {
     return fail(resolved.error);
   }
 
@@ -265,8 +263,7 @@ export async function createTransactionAction(input: unknown) {
           categoryId: toObjectId(payload.categoryId),
           occurredAt: new Date(payload.occurredAt),
           note: payload.note ?? "",
-          receiptUrl: resolved.receipt.receiptUrl,
-          receiptPublicId: resolved.receipt.receiptPublicId,
+          receipts: resolved.receipts,
         },
       ],
       { session },
@@ -290,16 +287,15 @@ export async function updateTransactionAction(input: unknown) {
   }
 
   const userId = await requireUserId();
-  const resolved = resolveReceiptOrFail(userId, parsed.data);
-  if (!resolved.receipt) {
+  const resolved = resolveReceiptsOrFail(userId, parsed.data);
+  if ("error" in resolved) {
     return fail(resolved.error);
   }
   const existing = await Transaction.findOne({ _id: parsed.data.id, userId });
   if (!existing) {
     return fail("Không tìm thấy giao dịch");
   }
-  const oldPublicId = existing.receiptPublicId;
-  const newPublicId = resolved.receipt.receiptPublicId;
+  const removedReceipts = removedReceiptIds(existing.receipts, resolved.receipts);
 
   await withMongoTransaction(async (session) => {
     await applyBalanceDelta(
@@ -325,15 +321,12 @@ export async function updateTransactionAction(input: unknown) {
     existing.categoryId = toObjectId(parsed.data.categoryId);
     existing.occurredAt = new Date(parsed.data.occurredAt);
     existing.note = parsed.data.note ?? "";
-    existing.receiptUrl = resolved.receipt.receiptUrl;
-    existing.receiptPublicId = newPublicId;
+    existing.receipts = resolved.receipts;
     await existing.save({ session });
     await applyBalanceDelta(session, userId, parsed.data, 1);
   });
 
-  if (oldPublicId && oldPublicId !== newPublicId) {
-    await destroyReceipt(oldPublicId);
-  }
+  await Promise.all(removedReceipts.map((id) => destroyReceipt(id)));
 
   revalidatePath("/");
   revalidatePath("/transactions");
@@ -373,8 +366,7 @@ export async function deleteTransactionsAction(input: unknown) {
 
   await Promise.all(
     txs
-      .map((tx) => tx.receiptPublicId)
-      .filter((id): id is string => Boolean(id))
+      .flatMap((tx) => tx.receipts.map((receipt) => receipt.publicId))
       .map((id) => destroyReceipt(id)),
   );
 
@@ -451,7 +443,7 @@ export async function createTransactionsBulkAction(input: unknown) {
   const rows: {
     index: number;
     data: z.output<typeof transactionSchema>;
-    receipt: { receiptUrl: string | null; receiptPublicId: string | null };
+    receipts: ReceiptImage[];
   }[] = [];
 
   parsed.data.rows.forEach((raw, index) => {
@@ -464,12 +456,12 @@ export async function createTransactionsBulkAction(input: unknown) {
       rowErrors[index] = "Không hỗ trợ chuyển khoản trong bảng";
       return;
     }
-    const resolved = resolveReceiptOrFail(userId, result.data);
-    if (!resolved.receipt) {
+    const resolved = resolveReceiptsOrFail(userId, result.data);
+    if ("error" in resolved) {
       rowErrors[index] = resolved.error;
       return;
     }
-    rows.push({ index, data: result.data, receipt: resolved.receipt });
+    rows.push({ index, data: result.data, receipts: resolved.receipts });
   });
 
   const walletIds = [...new Set(rows.map((row) => row.data.walletId ?? ""))].filter(
@@ -521,8 +513,7 @@ export async function createTransactionsBulkAction(input: unknown) {
               categoryId: toObjectId(row.data.categoryId),
               occurredAt: new Date(row.data.occurredAt),
               note: row.data.note ?? "",
-              receiptUrl: row.receipt.receiptUrl,
-              receiptPublicId: row.receipt.receiptPublicId,
+              receipts: row.receipts,
             },
           ],
           { session },

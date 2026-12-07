@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RECEIPT_MAX_COUNT } from "@/lib/receipt-image";
 
 export const transactionSchema = z
   .object({
@@ -10,15 +11,19 @@ export const transactionSchema = z
     categoryId: z.string().optional().nullable(),
     occurredAt: z.string().min(1, "Ngày bắt buộc"),
     note: z.string().max(1000).optional().default(""),
-    receiptUrl: z.string().optional().nullable(),
-    receiptPublicId: z.string().optional().nullable(),
+    receipts: z
+      .array(z.object({ url: z.string(), publicId: z.string() }))
+      .max(RECEIPT_MAX_COUNT, `Tối đa ${RECEIPT_MAX_COUNT} ảnh mỗi giao dịch`)
+      .optional()
+      .default([]),
   })
   .superRefine((value, ctx) => {
-    if (Boolean(value.receiptUrl) !== Boolean(value.receiptPublicId)) {
+    const ids = value.receipts.map((receipt) => receipt.publicId);
+    if (new Set(ids).size !== ids.length) {
       ctx.addIssue({
         code: "custom",
-        message: "Ảnh hoá đơn không hợp lệ",
-        path: ["receiptUrl"],
+        message: "Ảnh hoá đơn bị trùng",
+        path: ["receipts"],
       });
     }
     if (value.type === "transfer") {

@@ -26,7 +26,7 @@ describe("createRow", () => {
       walletTouched: false,
       dateTouched: false,
       note: "",
-      receipt: null,
+      receipts: [],
       uploading: false,
     });
     expect(created.occurredAt).toEqual(when);
@@ -43,7 +43,7 @@ describe("isBlankRow", () => {
     expect(isBlankRow(row({ amount: 1000 }))).toBe(false);
     expect(isBlankRow(row({ categoryId: "c" }))).toBe(false);
     expect(isBlankRow(row({ note: "x" }))).toBe(false);
-    expect(isBlankRow(row({ receipt: { url: "u", publicId: "p" } }))).toBe(false);
+    expect(isBlankRow(row({ receipts: [{ url: "u", publicId: "p" }] }))).toBe(false);
   });
 
   it("treats whitespace-only notes as blank", () => {
@@ -67,7 +67,7 @@ describe("toPayloads", () => {
         categoryId: "salary",
         walletId: "w2",
         note: "lương",
-        receipt: { url: "https://x/y", publicId: "my-expense/receipts/u/abc" },
+        receipts: [{ url: "https://x/y", publicId: "my-expense/receipts/u/abc" }],
       }),
     ]);
     expect(payloads[0]).toEqual({
@@ -79,15 +79,14 @@ describe("toPayloads", () => {
       categoryId: "salary",
       occurredAt: "2026-12-07T03:00:00.000Z",
       note: "lương",
-      receiptUrl: "https://x/y",
-      receiptPublicId: "my-expense/receipts/u/abc",
+      receipts: [{ url: "https://x/y", publicId: "my-expense/receipts/u/abc" }],
     });
   });
 
   it("sends 0 for an empty amount so the server reports the row", () => {
     const { payloads } = toPayloads([row({ categoryId: "c" })]);
     expect(payloads[0].amount).toBe(0);
-    expect(payloads[0].receiptUrl).toBeNull();
+    expect(payloads[0].receipts).toEqual([]);
   });
 });
 

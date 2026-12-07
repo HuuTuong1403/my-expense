@@ -47,14 +47,6 @@ import {
 import type { ReceiptImage } from "@/lib/receipt-image";
 import type { TransactionClient, TransactionType } from "@/types";
 
-function toReceipt(
-  transaction?: TransactionClient | null,
-): ReceiptImage | null {
-  return transaction?.receiptUrl && transaction.receiptPublicId
-    ? { url: transaction.receiptUrl, publicId: transaction.receiptPublicId }
-    : null;
-}
-
 interface TransactionSingleFormProps {
   transaction?: TransactionClient | null;
   onDone: () => void;
@@ -87,8 +79,8 @@ export function TransactionSingleForm({
     () => new Date(transaction?.occurredAt ?? Date.now()),
   );
   const [note, setNote] = useState(transaction?.note ?? "");
-  const [receipt, setReceipt] = useState<ReceiptImage | null>(() =>
-    toReceipt(transaction),
+  const [receipts, setReceipts] = useState<ReceiptImage[]>(
+    () => transaction?.receipts ?? [],
   );
   const [pending, setPending] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -150,8 +142,7 @@ export function TransactionSingleForm({
       categoryId: type === "transfer" ? null : categoryId,
       occurredAt: new Date(occurredAt).toISOString(),
       note,
-      receiptUrl: receipt?.url ?? null,
-      receiptPublicId: receipt?.publicId ?? null,
+      receipts,
     };
     const result = transaction
       ? await updateTransactionAction(payload)
@@ -262,8 +253,8 @@ export function TransactionSingleForm({
         </Field>
         <Field label="Hóa đơn">
           <ImageUpload
-            value={receipt}
-            onChange={setReceipt}
+            value={receipts[0] ?? null}
+            onChange={(receipt) => setReceipts(receipt ? [receipt] : [])}
             onUploadingChange={setUploading}
           />
         </Field>
