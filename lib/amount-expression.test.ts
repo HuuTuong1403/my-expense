@@ -3,6 +3,7 @@ import {
   evaluateAmount,
   formatAmountText,
   isPlainNumber,
+  nextAmountText,
 } from "@/lib/amount-expression";
 
 describe("evaluateAmount", () => {
@@ -61,5 +62,36 @@ describe("formatAmountText", () => {
 
   it("returns empty string for empty value", () => {
     expect(formatAmountText("")).toBe("");
+  });
+});
+
+function typeKeys(keys: string): { text: string; value: number | "" } {
+  let state: { text: string; value: number | "" } = { text: "", value: "" };
+  for (const key of keys) {
+    state = nextAmountText(state.text + key);
+  }
+  return state;
+}
+
+describe("nextAmountText (typing key by key)", () => {
+  it.each([
+    ["2.5k", "2.5k", 2500],
+    ["1.5m", "1.5m", 1500000],
+    ["0.5k", "0.5k", 500],
+    ["2,5k", "2,5k", 2500],
+    ["25000", "25.000", 25000],
+    ["25.000", "25.000", 25000],
+    ["1234567", "1.234.567", 1234567],
+    ["45k+15k", "45k+15k", 60000],
+  ])("typing %s shows %s = %d", (keys, text, value) => {
+    expect(typeKeys(keys)).toEqual({ text, value });
+  });
+
+  it("keeps a trailing separator while typing a decimal", () => {
+    expect(typeKeys("2.")).toEqual({ text: "2.", value: "" });
+  });
+
+  it("clears to empty", () => {
+    expect(nextAmountText("  ")).toEqual({ text: "", value: "" });
   });
 });

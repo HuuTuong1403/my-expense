@@ -209,3 +209,26 @@ export function formatAmountText(value: number | ""): string {
   }
   return String(Math.trunc(Math.abs(value))).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
+
+/**
+ * Digits as this input formats them ("1.234.567"), possibly with digits just
+ * typed at the end ("1.2345"). Anything else ("2.", "1.5", "2,5") is kept as
+ * typed and evaluated, so decimals survive key-by-key typing.
+ */
+const FORMATTED_NUMBER = /^\d{1,3}(\.\d{3})*\d*$/;
+
+export function isFormattedNumber(text: string): boolean {
+  return FORMATTED_NUMBER.test(text);
+}
+
+/** What the amount field shows and emits after the user types `raw`. */
+export function nextAmountText(raw: string): { text: string; value: number | "" } {
+  if (raw.trim() === "") {
+    return { text: "", value: "" };
+  }
+  if (isFormattedNumber(raw)) {
+    const value = Number(raw.replace(/\D/g, ""));
+    return { text: formatAmountText(value), value };
+  }
+  return { text: raw, value: evaluateAmount(raw) ?? "" };
+}

@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import {
   evaluateAmount,
   formatAmountText,
-  isPlainNumber,
+  isFormattedNumber,
+  nextAmountText,
 } from "@/lib/amount-expression";
 import { cn } from "@/lib/utils";
 
@@ -30,27 +31,19 @@ export function AmountInput({
 }: AmountInputProps) {
   const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
-  // Unfocused: always show the external value. Focused: show what is typed.
-  const shown = focused ? text : formatAmountText(value);
+  // An invalid expression left behind on blur stays visible (marked invalid)
+  // instead of being wiped.
+  const [invalidDraft, setInvalidDraft] = useState<string | null>(null);
+  // Unfocused: show the external value (or the invalid draft). Focused: typed text.
+  const shown = focused ? text : (invalidDraft ?? formatAmountText(value));
 
-  const isExpression = shown.trim() !== "" && !isPlainNumber(shown);
+  const isExpression = shown.trim() !== "" && !isFormattedNumber(shown);
   const result = isExpression ? evaluateAmount(shown) : null;
 
   function handleChange(raw: string) {
-    if (raw.trim() === "") {
-      setText("");
-      onChange("");
-      return;
-    }
-    if (isPlainNumber(raw)) {
-      const digits = raw.replace(/\D/g, "");
-      const next = digits ? Number(digits) : "";
-      setText(formatAmountText(next));
-      onChange(next);
-      return;
-    }
-    setText(raw);
-    onChange(evaluateAmount(raw) ?? "");
+    const next = nextAmountText(raw);
+    setText(next.text);
+    onChange(next.value);
   }
 
   function commit() {
@@ -70,11 +63,12 @@ export function AmountInput({
         placeholder={placeholder}
         aria-invalid={isExpression && result === null ? true : undefined}
         onFocus={() => {
-          setText(formatAmountText(value));
+          setText(invalidDraft ?? formatAmountText(value));
           setFocused(true);
         }}
         onBlur={() => {
           commit();
+          setInvalidDraft(isExpression && result === null ? text : null);
           setFocused(false);
           onBlur?.();
         }}

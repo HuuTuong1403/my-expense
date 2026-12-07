@@ -121,8 +121,8 @@ export function TransactionBulkForm({ onDone, onCancel }: TransactionBulkFormPro
     }
     setSaving(true);
     const result = await createTransactionsBulkAction({ rows: payloads });
-    setSaving(false);
     if (!result.success) {
+      setSaving(false);
       setErrors(
         "rowErrors" in result && result.rowErrors
           ? mapRowErrors(result.rowErrors, indexMap)

@@ -156,8 +156,8 @@ export function TransactionSingleForm({
     const result = transaction
       ? await updateTransactionAction(payload)
       : await createTransactionAction(payload);
-    setPending(false);
     if (!result.success) {
+      setPending(false);
       toast.error(result.error);
       return;
     }
