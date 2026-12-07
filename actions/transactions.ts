@@ -11,6 +11,14 @@ import {
   parseCursor,
 } from "@/lib/transaction-query";
 import { Transaction } from "@/models/transaction";
+import { Category } from "@/models/category";
+import {
+  HINT_MIN_COUNT,
+  HINT_WINDOW_DAYS,
+  pickHints,
+  type CategoryHints,
+  type HintKind,
+} from "@/lib/category-hint";
 import {
   bulkDeleteSchema,
   calendarStatsSchema,
@@ -381,4 +389,48 @@ export async function getReceiptUploadSignatureAction() {
     console.error(error);
     return fail("Chưa cấu hình Cloudinary");
   }
+}
+
+export async function getAmountCategoryHintsAction() {
+  const userId = await requireUserId();
+  const uid = new mongoose.Types.ObjectId(userId);
+  const since = new Date(Date.now() - HINT_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+  const [groups, categories] = await Promise.all([
+    Transaction.aggregate<{
+      _id: { type: HintKind; amount: number; categoryId: mongoose.Types.ObjectId };
+      count: number;
+      lastAt: Date;
+    }>([
+      {
+        $match: {
+          userId: uid,
+          type: { $in: ["income", "expense"] },
+          categoryId: { $ne: null },
+          occurredAt: { $gte: since },
+        },
+      },
+      {
+        $group: {
+          _id: { type: "$type", amount: "$amount", categoryId: "$categoryId" },
+          count: { $sum: 1 },
+          lastAt: { $max: "$occurredAt" },
+        },
+      },
+      { $match: { count: { $gte: HINT_MIN_COUNT } } },
+    ]),
+    Category.find({ userId }).select("_id").lean(),
+  ]);
+  const existing = new Set(categories.map((item) => String(item._id)));
+  const hints: CategoryHints = pickHints(
+    groups
+      .filter((group) => existing.has(String(group._id.categoryId)))
+      .map((group) => ({
+        type: group._id.type,
+        amount: group._id.amount,
+        categoryId: String(group._id.categoryId),
+        count: group.count,
+        lastAt: group.lastAt,
+      })),
+  );
+  return ok(hints);
 }
