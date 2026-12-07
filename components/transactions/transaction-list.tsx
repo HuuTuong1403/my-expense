@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CalendarDays, Download, FileSpreadsheet, List, Paperclip, Trash2, Upload } from "lucide-react";
+import { CalendarDays, Download, FileSpreadsheet, List, Paperclip, Pencil, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +12,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AppIcon } from "@/components/app-icon";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { TransactionDialog } from "@/components/transactions/transaction-dialog";
+import { TransactionBulkEditDialog } from "@/components/transactions/transaction-bulk-edit-dialog";
 import {
   TransactionFilters,
   type TransactionFilterState,
@@ -76,6 +77,7 @@ export function TransactionList() {
   const [pendingDay, setPendingDay] = useState<string | null>(null);
   const [editing, setEditing] = useState<TransactionClient | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const sentinel = useRef<HTMLDivElement>(null);
 
@@ -276,6 +278,15 @@ export function TransactionList() {
               </a>
             </Button>
             <Button
+              variant="outline"
+              size="sm"
+              disabled={selected.length === 0}
+              onClick={() => setBulkEditOpen(true)}
+            >
+              <Pencil className="size-4" />
+              Sửa ({selected.length})
+            </Button>
+            <Button
               variant="destructive"
               size="sm"
               disabled={selected.length === 0}
@@ -467,6 +478,13 @@ export function TransactionList() {
         onDone={() => {
           void queryClient.invalidateQueries();
         }}
+      />
+      <TransactionBulkEditDialog
+        open={bulkEditOpen}
+        onOpenChange={setBulkEditOpen}
+        ids={selected}
+        transactions={items.filter((item) => selected.includes(item.id))}
+        onDone={() => setSelected([])}
       />
       <ConfirmDialog
         open={confirmOpen}
