@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
-import { Landmark, Plus } from "lucide-react";
+import { Landmark, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,7 +14,12 @@ import { SavingsAccountDialog } from "@/components/savings/savings-account-dialo
 import { SavingsDepositDialog } from "@/components/savings/savings-deposit-dialog";
 import { SavingsWithdrawDialog } from "@/components/savings/savings-withdraw-dialog";
 import { SavingsCloseDialog } from "@/components/savings/savings-close-dialog";
-import { listSavingsAccountsAction } from "@/actions/savings";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import {
+  deleteSavingsAccountAction,
+  listSavingsAccountsAction,
+  previewDeleteSavingsAction,
+} from "@/actions/savings";
 import { formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { SavingsAccountClient } from "@/types";
@@ -48,6 +55,43 @@ export function SavingsManager() {
   const [closeTarget, setCloseTarget] = useState<SavingsAccountClient | null>(
     null,
   );
+
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const [deleteTarget, setDeleteTarget] = useState<{
+    account: SavingsAccountClient;
+    count: number;
+  } | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  async function requestDelete(account: SavingsAccountClient) {
+    setDeletingId(account.id);
+    const result = await previewDeleteSavingsAction(account.id);
+    setDeletingId(null);
+    if (!result.success) {
+      toast.error(result.error);
+      return;
+    }
+    setDeleteTarget({ account, count: result.data.transactionCount });
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) {
+      return;
+    }
+    const { account } = deleteTarget;
+    setDeleteTarget(null);
+    setDeletingId(account.id);
+    const result = await deleteSavingsAccountAction(account.id);
+    setDeletingId(null);
+    if (!result.success) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success("Đã xoá sổ tiết kiệm");
+    await queryClient.invalidateQueries();
+    router.refresh();
+  }
 
   const items = query.data?.items ?? [];
   const totalPrincipal = query.data?.totalPrincipal ?? 0;
@@ -151,31 +195,43 @@ export function SavingsManager() {
                     />
                   </div>
                 </div>
-                {account.status === "active" ? (
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setDepositTarget(account)}
-                    >
-                      Gửi thêm
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setWithdrawTarget(account)}
-                      disabled={account.currentBalance <= 0}
-                    >
-                      Rút
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => setCloseTarget(account)}
-                    >
-                      Tất toán
-                    </Button>
-                  </div>
-                ) : null}
+                <div className="flex flex-wrap gap-2">
+                  {account.status === "active" ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setDepositTarget(account)}
+                      >
+                        Gửi thêm
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setWithdrawTarget(account)}
+                        disabled={account.currentBalance <= 0}
+                      >
+                        Rút
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => setCloseTarget(account)}
+                      >
+                        Tất toán
+                      </Button>
+                    </>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="ml-auto text-destructive"
+                    disabled={deletingId === account.id}
+                    onClick={() => void requestDelete(account)}
+                  >
+                    <Trash2 className="size-4" />
+                    Xoá
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           );
@@ -201,6 +257,21 @@ export function SavingsManager() {
         account={withdrawTarget}
         onOpenChange={(open) => {
           if (!open) setWithdrawTarget(null);
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Xoá sổ tiết kiệm"
+        description={
+          deleteTarget
+            ? `Xoá sổ "${deleteTarget.account.name}" sẽ xoá ${deleteTarget.count} giao dịch liên quan và hoàn lại số dư cho các ví. Không thể hoàn tác.`
+            : ""
+        }
+        confirmLabel="Xoá"
+        destructive
+        onConfirm={() => void confirmDelete()}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
         }}
       />
       <SavingsCloseDialog
