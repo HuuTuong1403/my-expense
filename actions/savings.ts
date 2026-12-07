@@ -486,6 +486,8 @@ export async function previewCloseInterestAction(id: string) {
   return ok({ principal, interest, total: principal + interest });
 }
 
+const SAVINGS_ALREADY_DELETED = "SAVINGS_ALREADY_DELETED";
+
 async function findOwnedAccount(userId: string, id: string) {
   if (!mongoose.isValidObjectId(id)) {
     return null;
@@ -527,6 +529,13 @@ export async function deleteSavingsAccountAction(id: string) {
 
   try {
     const deletedTransactions = await withMongoTransaction(async (session) => {
+      const removed = await SavingsAccount.deleteOne(
+        { _id: account._id, userId },
+        { session },
+      );
+      if (removed.deletedCount === 0) {
+        throw new Error(SAVINGS_ALREADY_DELETED);
+      }
       const txs = await Transaction.find(
         relatedTxFilter(userId, account.walletId),
       ).session(session);
@@ -546,7 +555,6 @@ export async function deleteSavingsAccountAction(id: string) {
         await tx.deleteOne({ session });
       }
       await Wallet.deleteOne({ _id: account.walletId, userId }, { session });
-      await SavingsAccount.deleteOne({ _id: account._id, userId }, { session });
       return txs.length;
     });
 
@@ -555,6 +563,9 @@ export async function deleteSavingsAccountAction(id: string) {
     revalidatePath("/budgets");
     return ok({ deletedTransactions });
   } catch (error) {
+    if (error instanceof Error && error.message === SAVINGS_ALREADY_DELETED) {
+      return fail("Không tìm thấy sổ tiết kiệm");
+    }
     console.error(error);
     return fail("Không xoá được sổ tiết kiệm");
   }

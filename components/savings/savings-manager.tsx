@@ -202,6 +202,7 @@ export function SavingsManager() {
                         size="sm"
                         variant="outline"
                         onClick={() => setDepositTarget(account)}
+                        disabled={deletingId === account.id}
                       >
                         Gửi thêm
                       </Button>
@@ -209,13 +210,17 @@ export function SavingsManager() {
                         size="sm"
                         variant="outline"
                         onClick={() => setWithdrawTarget(account)}
-                        disabled={account.currentBalance <= 0}
+                        disabled={
+                          account.currentBalance <= 0 ||
+                          deletingId === account.id
+                        }
                       >
                         Rút
                       </Button>
                       <Button
                         size="sm"
                         onClick={() => setCloseTarget(account)}
+                        disabled={deletingId === account.id}
                       >
                         Tất toán
                       </Button>
@@ -229,7 +234,7 @@ export function SavingsManager() {
                     onClick={() => void requestDelete(account)}
                   >
                     <Trash2 className="size-4" />
-                    Xoá
+                    {deletingId === account.id ? "Đang xoá..." : "Xoá"}
                   </Button>
                 </div>
               </CardContent>
