@@ -14,10 +14,12 @@ npm run dev      # chạy dev server (http://localhost:3000)
 npm run build    # build production (kiểm tra type + build)
 npm run start    # chạy bản build
 npm run lint     # ESLint (eslint-config-next)
+npm test         # Vitest — unit test cho lib/**/*.test.ts
 npx tsc --noEmit # kiểm tra type nhanh, không build
 npx shadcn@latest add <component>  # thêm component shadcn vào components/ui
 ```
-- Chưa có test runner; xác minh thay đổi bằng `npm run lint`, `npx tsc --noEmit` và chạy thử app.
+- Unit test dùng **Vitest** (`vitest.config.ts`, môi trường node), chỉ cho hàm thuần trong `lib/`; đặt file `*.test.ts` cạnh file nguồn. Phần UI / Server Action xác minh bằng `npx tsc --noEmit`, `npm run lint` và chạy thử app.
+- `.npmrc` có `legacy-peer-deps=true` → peer dependency không tự cài (vd `vite` cho Vitest phải cài riêng).
 - Biến môi trường (file `.env.local`): `MONGODB_URI` (bắt buộc), `AUTH_SECRET` (NextAuth), `AUTH_URL` (mặc định `http://localhost:3000`, dùng cho link reset mật khẩu và origin WebAuthn).
 
 ### Công nghệ
