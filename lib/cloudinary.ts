@@ -1,6 +1,7 @@
 // Server-only: reads CLOUDINARY_API_SECRET. Import only from actions/.
 import { randomUUID } from "node:crypto";
 import { v2 as cloudinary } from "cloudinary";
+import type { ReceiptImage } from "@/lib/receipt-image";
 
 interface CloudinaryEnv {
   cloudName: string;
@@ -110,4 +111,26 @@ export function resolveReceipt(
     receiptUrl: receiptUrlFor(receipt.publicId),
     receiptPublicId: receipt.publicId,
   };
+}
+
+/**
+ * Validates every client-supplied receipt; one invalid entry rejects the
+ * whole list (returns null). URLs are rebuilt from the public ids.
+ */
+export function resolveReceipts(
+  userId: string,
+  list: { url: string; publicId: string }[],
+): ReceiptImage[] | null {
+  const resolved: ReceiptImage[] = [];
+  for (const item of list) {
+    if (!item.url || !item.publicId) {
+      return null;
+    }
+    const receipt = resolveReceipt(userId, item);
+    if (!receipt?.receiptUrl || !receipt.receiptPublicId) {
+      return null;
+    }
+    resolved.push({ url: receipt.receiptUrl, publicId: receipt.receiptPublicId });
+  }
+  return resolved;
 }

@@ -4,6 +4,7 @@ import {
   receiptFolder,
   receiptUrlFor,
   resolveReceipt,
+  resolveReceipts,
   signReceiptUpload,
 } from "@/lib/cloudinary";
 
@@ -133,5 +134,39 @@ describe("resolveReceipt", () => {
     expect(
       resolveReceipt("u1", { url: "x", publicId: "my-expense/receipts/u2/abc" }),
     ).toBeNull();
+  });
+});
+
+describe("resolveReceipts", () => {
+  const own = (id: string) => ({
+    url: "https://evil.com/x.png",
+    publicId: `my-expense/receipts/u1/${id}`,
+  });
+
+  it("returns an empty list for no receipts", () => {
+    expect(resolveReceipts("u1", [])).toEqual([]);
+  });
+
+  it("rebuilds every URL from its public id, keeping order", () => {
+    expect(resolveReceipts("u1", [own("b"), own("a")])).toEqual([
+      {
+        url: "https://res.cloudinary.com/demo/image/upload/my-expense/receipts/u1/b",
+        publicId: "my-expense/receipts/u1/b",
+      },
+      {
+        url: "https://res.cloudinary.com/demo/image/upload/my-expense/receipts/u1/a",
+        publicId: "my-expense/receipts/u1/a",
+      },
+    ]);
+  });
+
+  it("rejects the whole list when one receipt is not the user's", () => {
+    expect(
+      resolveReceipts("u1", [own("a"), { url: "x", publicId: "my-expense/receipts/u2/a" }]),
+    ).toBeNull();
+  });
+
+  it("rejects an empty receipt entry", () => {
+    expect(resolveReceipts("u1", [{ url: "", publicId: "" }])).toBeNull();
   });
 });
