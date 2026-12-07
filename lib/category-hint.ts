@@ -61,3 +61,27 @@ export function nextCategoryState(input: {
   }
   return { categoryId, source };
 }
+
+export function hintFor(
+  hints: CategoryHints | undefined,
+  type: HintKind | "transfer",
+  amount: number | "",
+): string | undefined {
+  if (!hints || type === "transfer" || amount === "") {
+    return undefined;
+  }
+  return hints[type][String(amount)];
+}
+
+/** True when no category is set, or it is unknown, or it matches the type. */
+export function categoryKindMatches(
+  categories: { id: string; kind: HintKind }[],
+  categoryId: string,
+  type: HintKind | "transfer",
+): boolean {
+  if (!categoryId) {
+    return true;
+  }
+  const category = categories.find((item) => item.id === categoryId);
+  return !category || category.kind === type;
+}

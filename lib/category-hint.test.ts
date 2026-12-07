@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { nextCategoryState, pickHints } from "@/lib/category-hint";
+import {
+  categoryKindMatches,
+  hintFor,
+  nextCategoryState,
+  pickHints,
+} from "@/lib/category-hint";
 
 const day = (n: number) => new Date(Date.UTC(2026, 11, n));
 
@@ -72,5 +77,36 @@ describe("nextCategoryState", () => {
     expect(
       nextCategoryState({ hint: undefined, categoryId: "x", source: "user", categoryKindMatches: true }),
     ).toEqual({ categoryId: "x", source: "user" });
+  });
+});
+
+describe("hintFor", () => {
+  const hints = { expense: { "25000": "cafe" }, income: { "25000": "tip" } };
+
+  it("looks up by type and amount", () => {
+    expect(hintFor(hints, "expense", 25000)).toBe("cafe");
+    expect(hintFor(hints, "income", 25000)).toBe("tip");
+  });
+
+  it("returns undefined for transfers, empty amounts or missing hints", () => {
+    expect(hintFor(hints, "transfer", 25000)).toBeUndefined();
+    expect(hintFor(hints, "expense", "")).toBeUndefined();
+    expect(hintFor(undefined, "expense", 25000)).toBeUndefined();
+  });
+});
+
+describe("categoryKindMatches", () => {
+  const categories = [
+    { id: "cafe", kind: "expense" as const },
+    { id: "salary", kind: "income" as const },
+  ];
+
+  it("is true for an empty category or one of the same kind", () => {
+    expect(categoryKindMatches(categories, "", "income")).toBe(true);
+    expect(categoryKindMatches(categories, "cafe", "expense")).toBe(true);
+  });
+
+  it("is false when the category belongs to the other kind", () => {
+    expect(categoryKindMatches(categories, "cafe", "income")).toBe(false);
   });
 });
