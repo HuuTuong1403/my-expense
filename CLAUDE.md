@@ -19,7 +19,7 @@ npx shadcn@latest add <component>  # thêm component shadcn vào components/ui
 - Unit test dùng **Vitest** (`vitest.config.mts`, môi trường node), chỉ cho hàm thuần trong `lib/`; đặt file `*.test.ts` cạnh file nguồn. Phần UI / Server Action xác minh bằng `npx tsc --noEmit`, `npm run lint` và chạy thử app.
 - `.npmrc` có `legacy-peer-deps=true` → peer dependency không tự cài (vd `vite` cho Vitest phải cài riêng).
 - Luôn chạy test bằng `npm test` (đi qua `scripts/vitest.mjs`), không gọi `npx vitest` trực tiếp: trên Windows, cwd `d:` chữ thường làm Vitest nạp 2 bản và mọi test báo "failed to find the current suite".
-- Biến môi trường (file `.env.local`): `MONGODB_URI` (bắt buộc), `AUTH_SECRET` (NextAuth), `AUTH_URL` (mặc định `http://localhost:3000`, dùng cho link reset mật khẩu và origin WebAuthn), `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` (upload ảnh hoá đơn).
+- Biến môi trường (file `.env.local`): `MONGODB_URI` (bắt buộc), `AUTH_SECRET` (NextAuth), `AUTH_URL` (mặc định `http://localhost:3000`, dùng cho link reset mật khẩu và origin WebAuthn), `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` (upload ảnh hoá đơn), `ANTHROPIC_API_KEY` (đọc số tiền từ ảnh hoá đơn).
 
 ### Công nghệ
 | Nhóm | Thư viện |
@@ -32,6 +32,7 @@ npx shadcn@latest add <component>  # thêm component shadcn vào components/ui
 | Data fetching client | **TanStack Query v5** (`staleTime` 20s, không refetch khi focus) |
 | Biểu đồ / lịch | Highcharts 13 (`@highcharts/react`), FullCalendar 6, `react-day-picker` |
 | Lưu ảnh | **Cloudinary** — trình duyệt upload trực tiếp bằng chữ ký do server cấp (`lib/cloudinary.ts`) |
+| AI | `@anthropic-ai/sdk` — Claude Haiku 5.5 đọc ảnh hoá đơn (`actions/receipt-ocr.ts`, `lib/receipt-ocr.ts`) |
 | Khác | `date-fns`, `exceljs` (import/export Excel), `@dnd-kit` (kéo thả sắp xếp) |
 
 > Next.js bản này có breaking changes so với kiến thức cũ — đọc `node_modules/next/dist/docs/` trước khi dùng API của Next (xem block `nextjs-agent-rules` cuối file).
@@ -53,7 +54,7 @@ npx shadcn@latest add <component>  # thêm component shadcn vào components/ui
 
 Chức năng chính:
 - **Tổng quan (Dashboard)** — tổng số dư khả dụng, tóm tắt thu/chi.
-- **Giao dịch** — thu (`income`), chi (`expense`), chuyển ví (`transfer`); dạng danh sách + lịch; bộ lọc theo kỳ (`PeriodFilter`) và nhiều danh mục (`categoryIds`); thêm nhiều giao dịch cùng lúc (dạng bảng); ô số tiền nhận phép tính (`lib/amount-expression.ts`, vd `50k+20k`); gợi ý danh mục theo số tiền từ lịch sử (`lib/category-hint.ts`); mặc định ví đang chọn / ví dùng lần cuối; sửa hàng loạt danh mục, ngày, ghi chú cho các dòng đã tick; đính kèm 1 ảnh hoá đơn (Cloudinary, kéo thả / dán ảnh; lưu `receiptUrl` + `receiptPublicId`); import/export Excel.
+- **Giao dịch** — thu (`income`), chi (`expense`), chuyển ví (`transfer`); dạng danh sách + lịch; bộ lọc theo kỳ (`PeriodFilter`) và nhiều danh mục (`categoryIds`); thêm nhiều giao dịch cùng lúc (dạng bảng); ô số tiền nhận phép tính (`lib/amount-expression.ts`, vd `50k+20k`); gợi ý danh mục theo số tiền từ lịch sử (`lib/category-hint.ts`); mặc định ví đang chọn / ví dùng lần cuối; sửa hàng loạt danh mục, ngày, ghi chú cho các dòng đã tick; đính kèm tối đa 5 ảnh hoá đơn (Cloudinary, kéo thả / dán ảnh; lưu `receipts[]`; xem bằng carousel có zoom/tải ảnh); đọc số tiền/ngày/cửa hàng từ ảnh hoá đơn bằng Claude (30 lượt/user/ngày); import/export Excel.
 - **Ví** — loại `cash | bank | ewallet | credit | savings`; số dư ban đầu/hiện tại, có/không tính vào tổng, kéo thả sắp xếp, lưu trữ (archive).
 - **Sổ tiết kiệm** — mở sổ, gửi thêm, rút, tất toán, xoá (xoá cả giao dịch liên quan và hoàn lại số dư ví) (`lib/savings.ts`, `actions/savings.ts`).
 - **Danh mục** — thu/chi, dạng cây (cha–con), icon & màu; dữ liệu mặc định được seed khi user vào app (`lib/seed-defaults.ts`).
@@ -106,13 +107,13 @@ components/
 │                            #   *-inner.tsx: phần nặng (Highcharts, FullCalendar) load bằng next/dynamic
 ├── wallets/selected-wallet-context.tsx  # context ví đang chọn (dùng chung toàn app)
 └── amount-input, date-picker, date-range-picker, time-input, icon-picker,
-    category-tree-select, category-multi-select, image-upload,
+    category-tree-select, category-multi-select, image-upload, receipt-viewer,
     confirm-dialog, app-icon   # component dùng chung
 
 actions/      # Server Actions theo domain (auth, wallets, transactions, categories, budgets, savings, dashboard, settings)
-models/       # Mongoose models: user, wallet, transaction, category, budget, savings-account
+models/       # Mongoose models: user, wallet, transaction, category, budget, savings-account, receipt-ocr-usage
 lib/          # mongodb, session, serialize, balance, savings, format, date-range, excel, icons, webauthn, seed-defaults, utils (cn),
-              # cloudinary, receipt-image, amount-expression, category-hint, category-selection, default-wallet,
+              # cloudinary, receipt-image, receipt-ocr, mongo-errors, amount-expression, category-hint, category-selection, default-wallet,
               # bulk-rows, bulk-edit, transaction-query (+ *.test.ts cạnh file nguồn)
 lib/validations/  # Zod schema validate input của Server Actions
 hooks/        # use-debounce
