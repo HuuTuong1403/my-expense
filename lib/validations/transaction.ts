@@ -93,3 +93,11 @@ export const calendarStatsSchema = z.object({
   walletId: z.string().optional(),
   categoryId: z.string().optional(),
 });
+
+export type TransactionInput = z.input<typeof transactionSchema>;
+
+export const BULK_MAX_ROWS = 50;
+
+export const bulkCreateSchema = z.object({
+  rows: z.array(z.unknown()).min(1).max(BULK_MAX_ROWS),
+});

@@ -1,6 +1,7 @@
 "use server";
 
 import mongoose from "mongoose";
+import type { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { fail, ok, requireUserId } from "@/lib/session";
 import { serializeDoc } from "@/lib/serialize";
@@ -12,6 +13,7 @@ import {
 } from "@/lib/transaction-query";
 import { Transaction } from "@/models/transaction";
 import { Category } from "@/models/category";
+import { Wallet } from "@/models/wallet";
 import {
   HINT_MIN_COUNT,
   HINT_WINDOW_DAYS,
@@ -20,6 +22,7 @@ import {
   type HintKind,
 } from "@/lib/category-hint";
 import {
+  bulkCreateSchema,
   bulkDeleteSchema,
   calendarStatsSchema,
   transactionIdsByDaySchema,
@@ -433,4 +436,107 @@ export async function getAmountCategoryHintsAction() {
       })),
   );
   return ok(hints);
+}
+
+export async function createTransactionsBulkAction(input: unknown) {
+  const parsed = bulkCreateSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail("Danh sách giao dịch không hợp lệ (tối đa 50 dòng)");
+  }
+
+  const userId = await requireUserId();
+  const rowErrors: Record<number, string> = {};
+  const rows: {
+    index: number;
+    data: z.output<typeof transactionSchema>;
+    receipt: { receiptUrl: string | null; receiptPublicId: string | null };
+  }[] = [];
+
+  parsed.data.rows.forEach((raw, index) => {
+    const result = transactionSchema.safeParse(raw);
+    if (!result.success) {
+      rowErrors[index] = result.error.issues[0]?.message ?? "Dữ liệu không hợp lệ";
+      return;
+    }
+    if (result.data.type === "transfer") {
+      rowErrors[index] = "Không hỗ trợ chuyển khoản trong bảng";
+      return;
+    }
+    const resolved = resolveReceiptOrFail(userId, result.data);
+    if (!resolved.receipt) {
+      rowErrors[index] = resolved.error;
+      return;
+    }
+    rows.push({ index, data: result.data, receipt: resolved.receipt });
+  });
+
+  const walletIds = [...new Set(rows.map((row) => row.data.walletId ?? ""))].filter(
+    (id) => mongoose.isValidObjectId(id),
+  );
+  const categoryIds = [...new Set(rows.map((row) => row.data.categoryId ?? ""))].filter(
+    (id) => mongoose.isValidObjectId(id),
+  );
+  const [wallets, categories] = await Promise.all([
+    Wallet.find({ _id: { $in: walletIds }, userId, isArchived: false })
+      .select("_id")
+      .lean(),
+    Category.find({ _id: { $in: categoryIds }, userId }).select("_id kind").lean(),
+  ]);
+  const walletSet = new Set(wallets.map((item) => String(item._id)));
+  const categoryKind = new Map(
+    categories.map((item) => [String(item._id), item.kind as string]),
+  );
+
+  for (const row of rows) {
+    if (!walletSet.has(row.data.walletId ?? "")) {
+      rowErrors[row.index] = "Ví không hợp lệ";
+    } else if (categoryKind.get(row.data.categoryId ?? "") !== row.data.type) {
+      rowErrors[row.index] = "Danh mục không hợp lệ";
+    }
+  }
+
+  const errorCount = Object.keys(rowErrors).length;
+  if (errorCount > 0) {
+    return {
+      success: false as const,
+      error: `Có ${errorCount} dòng không hợp lệ`,
+      rowErrors,
+    };
+  }
+
+  try {
+    await withMongoTransaction(async (session) => {
+      for (const row of rows) {
+        await Transaction.create(
+          [
+            {
+              userId: new mongoose.Types.ObjectId(userId),
+              type: row.data.type,
+              amount: row.data.amount,
+              walletId: toObjectId(row.data.walletId),
+              fromWalletId: null,
+              toWalletId: null,
+              categoryId: toObjectId(row.data.categoryId),
+              occurredAt: new Date(row.data.occurredAt),
+              note: row.data.note ?? "",
+              receiptUrl: row.receipt.receiptUrl,
+              receiptPublicId: row.receipt.receiptPublicId,
+            },
+          ],
+          { session },
+        );
+        await applyBalanceDelta(session, userId, row.data, 1);
+      }
+    });
+  } catch (error) {
+    console.error(error);
+    return fail("Không lưu được giao dịch");
+  }
+
+  revalidatePath("/");
+  revalidatePath("/transactions");
+  revalidatePath("/wallets");
+  revalidatePath("/budgets");
+  revalidatePath("/reports");
+  return ok({ created: rows.length });
 }

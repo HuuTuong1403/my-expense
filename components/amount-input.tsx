@@ -15,6 +15,8 @@ interface AmountInputProps {
   onBlur?: () => void;
   placeholder?: string;
   className?: string;
+  ref?: React.Ref<HTMLInputElement>;
+  onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
 }
 
 export function AmountInput({
@@ -23,6 +25,8 @@ export function AmountInput({
   onBlur,
   placeholder = "0",
   className,
+  ref,
+  onKeyDown,
 }: AmountInputProps) {
   const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
@@ -58,6 +62,7 @@ export function AmountInput({
   return (
     <div className={cn("relative", className)}>
       <Input
+        ref={ref}
         inputMode="text"
         autoComplete="off"
         className={cn(isExpression && "pr-24")}
@@ -78,6 +83,7 @@ export function AmountInput({
             event.preventDefault();
             commit();
           }
+          onKeyDown?.(event);
         }}
         onChange={(event) => handleChange(event.target.value)}
       />
