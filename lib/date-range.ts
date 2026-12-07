@@ -117,3 +117,21 @@ function splitIso(value: string): [number, number, number] {
   const [year, month, day] = date.split("-").map(Number);
   return [year, month, day];
 }
+
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+/** Moves `value` to the VN calendar day `dateKey` (YYYY-MM-DD), keeping its VN time of day. */
+export function setVnDatePart(value: Date, dateKey: string): Date {
+  const vn = new Date(value.getTime() + VN_OFFSET_MS);
+  const [year, month, day] = splitIso(dateKey);
+  const shifted = Date.UTC(
+    year,
+    month - 1,
+    day,
+    vn.getUTCHours(),
+    vn.getUTCMinutes(),
+    vn.getUTCSeconds(),
+    vn.getUTCMilliseconds(),
+  );
+  return new Date(shifted - VN_OFFSET_MS);
+}

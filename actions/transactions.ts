@@ -24,6 +24,7 @@ import {
 import {
   bulkCreateSchema,
   bulkDeleteSchema,
+  bulkUpdateSchema,
   calendarStatsSchema,
   transactionIdsByDaySchema,
   transactionListSchema,
@@ -31,7 +32,8 @@ import {
   transactionUpdateSchema,
 } from "@/lib/validations/transaction";
 import type { CalendarDayStat, TransactionClient, TransactionPage, TransactionTotals } from "@/types";
-import { getDayRange } from "@/lib/date-range";
+import { getDayRange, setVnDatePart } from "@/lib/date-range";
+import { applyNoteEdit } from "@/lib/bulk-edit";
 import {
   destroyReceipt,
   resolveReceipt,
@@ -539,4 +541,66 @@ export async function createTransactionsBulkAction(input: unknown) {
   revalidatePath("/budgets");
   revalidatePath("/reports");
   return ok({ created: rows.length });
+}
+
+export async function bulkUpdateTransactionsAction(input: unknown) {
+  const parsed = bulkUpdateSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail(parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ");
+  }
+  const { ids, categoryId, date, note } = parsed.data;
+  if (!ids.every((id) => mongoose.isValidObjectId(id))) {
+    return fail("Có giao dịch không tồn tại");
+  }
+
+  const userId = await requireUserId();
+  const uniqueIds = [...new Set(ids)];
+  const txs = await Transaction.find({ _id: { $in: uniqueIds }, userId });
+  if (txs.length !== uniqueIds.length) {
+    return fail("Có giao dịch không tồn tại");
+  }
+
+  if (categoryId) {
+    const kind = txs[0]?.type;
+    if (
+      (kind !== "expense" && kind !== "income") ||
+      !txs.every((tx) => tx.type === kind)
+    ) {
+      return fail(
+        "Chỉ đổi danh mục khi các giao dịch cùng là Chi hoặc cùng là Thu",
+      );
+    }
+    const category = mongoose.isValidObjectId(categoryId)
+      ? await Category.findOne({ _id: categoryId, userId }).lean()
+      : null;
+    if (!category || category.kind !== kind) {
+      return fail("Danh mục không hợp lệ");
+    }
+  }
+
+  try {
+    await withMongoTransaction(async (session) => {
+      for (const tx of txs) {
+        if (categoryId) {
+          tx.categoryId = new mongoose.Types.ObjectId(categoryId);
+        }
+        if (date) {
+          tx.occurredAt = setVnDatePart(tx.occurredAt, date);
+        }
+        if (note) {
+          tx.note = applyNoteEdit(tx.note ?? "", note);
+        }
+        await tx.save({ session });
+      }
+    });
+  } catch (error) {
+    console.error(error);
+    return fail("Không cập nhật được giao dịch");
+  }
+
+  revalidatePath("/");
+  revalidatePath("/transactions");
+  revalidatePath("/budgets");
+  revalidatePath("/reports");
+  return ok({ updated: txs.length });
 }

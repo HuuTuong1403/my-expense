@@ -101,3 +101,22 @@ export const BULK_MAX_ROWS = 50;
 export const bulkCreateSchema = z.object({
   rows: z.array(z.unknown()).min(1).max(BULK_MAX_ROWS),
 });
+
+export const bulkUpdateSchema = z
+  .object({
+    ids: z.array(z.string().min(1)).min(1).max(500),
+    categoryId: z.string().min(1).optional(),
+    date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày không hợp lệ")
+      .optional(),
+    note: z
+      .object({
+        mode: z.enum(["replace", "append"]),
+        text: z.string().max(1000),
+      })
+      .optional(),
+  })
+  .refine((value) => value.categoryId || value.date || value.note, {
+    message: "Chưa chọn trường cần sửa",
+  });
