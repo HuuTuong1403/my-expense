@@ -219,6 +219,9 @@ export function ReceiptViewerInner({
                       minScale={ZOOM_MIN}
                       maxScale={ZOOM_MAX}
                       doubleClick={{ mode: "toggle", step: 1 }}
+                      // At 1× the library would still start a pan and stop
+                      // touchmove propagation, so the carousel never swipes.
+                      panning={{ disabled: scale <= ZOOM_MIN }}
                       centerOnInit
                       onTransform={(_ref, state) => {
                         if (slide !== indexRef.current) {
