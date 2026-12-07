@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   isOwnedReceipt,
   receiptFolder,
+  receiptUrlFor,
+  resolveReceipt,
   signReceiptUpload,
 } from "@/lib/cloudinary";
 
@@ -52,18 +54,16 @@ describe("isOwnedReceipt", () => {
     ).toBe(false);
   });
 
-  it("rejects a URL outside this Cloudinary cloud", () => {
+  it("rejects a bare folder or nested / odd public ids", () => {
+    const url = `${BASE}/x.jpg`;
     expect(
-      isOwnedReceipt("u1", {
-        url: "https://evil.com/a.jpg",
-        publicId: "my-expense/receipts/u1/a",
-      }),
+      isOwnedReceipt("u1", { url, publicId: "my-expense/receipts/u1/" }),
     ).toBe(false);
     expect(
-      isOwnedReceipt("u1", {
-        url: "https://res.cloudinary.com/other/image/upload/v1/my-expense/receipts/u1/a.jpg",
-        publicId: "my-expense/receipts/u1/a",
-      }),
+      isOwnedReceipt("u1", { url, publicId: "my-expense/receipts/u1/a/../u2/b" }),
+    ).toBe(false);
+    expect(
+      isOwnedReceipt("u1", { url, publicId: "my-expense/receipts/u1/a.jpg" }),
     ).toBe(false);
   });
 
@@ -80,10 +80,22 @@ describe("isOwnedReceipt", () => {
   });
 });
 
+describe("receiptUrlFor", () => {
+  it("builds the canonical delivery URL from the public id", () => {
+    expect(receiptUrlFor("my-expense/receipts/u1/abc")).toBe(
+      "https://res.cloudinary.com/demo/image/upload/my-expense/receipts/u1/abc",
+    );
+  });
+});
+
 describe("signReceiptUpload", () => {
-  it("returns a signature for the user's folder", () => {
+  it("signs a server-chosen public id inside the user's folder", () => {
     const signed = signReceiptUpload("u1");
-    expect(signed.folder).toBe("my-expense/receipts/u1");
+    expect(signed.publicId).toMatch(/^my-expense\/receipts\/u1\/[A-Za-z0-9_-]+$/);
+    expect(isOwnedReceipt("u1", { url: "x", publicId: signed.publicId })).toBe(
+      true,
+    );
+    expect(signReceiptUpload("u1").publicId).not.toBe(signed.publicId);
     expect(signed.cloudName).toBe("demo");
     expect(signed.apiKey).toBe("key123");
     expect(typeof signed.timestamp).toBe("number");
@@ -93,5 +105,33 @@ describe("signReceiptUpload", () => {
   it("throws when Cloudinary is not configured", () => {
     delete process.env.CLOUDINARY_API_SECRET;
     expect(() => signReceiptUpload("u1")).toThrow("CLOUDINARY_NOT_CONFIGURED");
+  });
+});
+
+describe("resolveReceipt", () => {
+  it("returns empty fields when there is no receipt", () => {
+    expect(resolveReceipt("u1", { url: null, publicId: null })).toEqual({
+      receiptUrl: null,
+      receiptPublicId: null,
+    });
+  });
+
+  it("replaces the client URL with the canonical one", () => {
+    expect(
+      resolveReceipt("u1", {
+        url: "https://res.cloudinary.com/demo/image/fetch/https://evil.com/x.png",
+        publicId: "my-expense/receipts/u1/abc",
+      }),
+    ).toEqual({
+      receiptUrl:
+        "https://res.cloudinary.com/demo/image/upload/my-expense/receipts/u1/abc",
+      receiptPublicId: "my-expense/receipts/u1/abc",
+    });
+  });
+
+  it("returns null for a receipt the user does not own", () => {
+    expect(
+      resolveReceipt("u1", { url: "x", publicId: "my-expense/receipts/u2/abc" }),
+    ).toBeNull();
   });
 });

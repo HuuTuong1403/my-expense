@@ -23,9 +23,24 @@ import type { CalendarDayStat, TransactionClient, TransactionPage, TransactionTo
 import { getDayRange } from "@/lib/date-range";
 import {
   destroyReceipt,
-  isOwnedReceipt,
+  resolveReceipt,
   signReceiptUpload,
 } from "@/lib/cloudinary";
+
+function resolveReceiptOrFail(
+  userId: string,
+  input: { receiptUrl?: string | null; receiptPublicId?: string | null },
+) {
+  try {
+    const receipt = resolveReceipt(userId, {
+      url: input.receiptUrl,
+      publicId: input.receiptPublicId,
+    });
+    return receipt ? { receipt } : { error: "Ảnh hoá đơn không hợp lệ" };
+  } catch {
+    return { error: "Chưa cấu hình Cloudinary" };
+  }
+}
 
 const PAGE_SIZE = 30;
 
@@ -219,13 +234,9 @@ export async function createTransactionAction(input: unknown) {
 
   const userId = await requireUserId();
   const payload = parsed.data;
-  if (
-    !isOwnedReceipt(userId, {
-      url: payload.receiptUrl,
-      publicId: payload.receiptPublicId,
-    })
-  ) {
-    return fail("Ảnh hoá đơn không hợp lệ");
+  const resolved = resolveReceiptOrFail(userId, payload);
+  if (!resolved.receipt) {
+    return fail(resolved.error);
   }
 
   const created = await withMongoTransaction(async (session) => {
@@ -241,8 +252,8 @@ export async function createTransactionAction(input: unknown) {
           categoryId: toObjectId(payload.categoryId),
           occurredAt: new Date(payload.occurredAt),
           note: payload.note ?? "",
-          receiptUrl: payload.receiptUrl ?? null,
-          receiptPublicId: payload.receiptPublicId ?? null,
+          receiptUrl: resolved.receipt.receiptUrl,
+          receiptPublicId: resolved.receipt.receiptPublicId,
         },
       ],
       { session },
@@ -266,20 +277,16 @@ export async function updateTransactionAction(input: unknown) {
   }
 
   const userId = await requireUserId();
-  if (
-    !isOwnedReceipt(userId, {
-      url: parsed.data.receiptUrl,
-      publicId: parsed.data.receiptPublicId,
-    })
-  ) {
-    return fail("Ảnh hoá đơn không hợp lệ");
+  const resolved = resolveReceiptOrFail(userId, parsed.data);
+  if (!resolved.receipt) {
+    return fail(resolved.error);
   }
   const existing = await Transaction.findOne({ _id: parsed.data.id, userId });
   if (!existing) {
     return fail("Không tìm thấy giao dịch");
   }
   const oldPublicId = existing.receiptPublicId;
-  const newPublicId = parsed.data.receiptPublicId ?? null;
+  const newPublicId = resolved.receipt.receiptPublicId;
 
   await withMongoTransaction(async (session) => {
     await applyBalanceDelta(
@@ -305,7 +312,7 @@ export async function updateTransactionAction(input: unknown) {
     existing.categoryId = toObjectId(parsed.data.categoryId);
     existing.occurredAt = new Date(parsed.data.occurredAt);
     existing.note = parsed.data.note ?? "";
-    existing.receiptUrl = parsed.data.receiptUrl ?? null;
+    existing.receiptUrl = resolved.receipt.receiptUrl;
     existing.receiptPublicId = newPublicId;
     await existing.save({ session });
     await applyBalanceDelta(session, userId, parsed.data, 1);

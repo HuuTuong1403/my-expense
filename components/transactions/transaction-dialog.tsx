@@ -104,6 +104,7 @@ export function TransactionDialog({
     setOccurredAt(new Date(transaction?.occurredAt ?? Date.now()));
     setNote(transaction?.note ?? "");
     setReceipt(toReceipt(transaction));
+    setUploading(false);
   }, [open, transaction]);
 
   const categories = useMemo(() => {

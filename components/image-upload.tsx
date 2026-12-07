@@ -34,17 +34,18 @@ function postToCloudinary(
     cloudName: string;
     apiKey: string;
     timestamp: number;
-    folder: string;
+    publicId: string;
     signature: string;
   },
   onProgress: (percent: number) => void,
+  onStart: (xhr: XMLHttpRequest) => void,
 ): Promise<CloudinaryUploadResponse> {
   return new Promise((resolve, reject) => {
     const form = new FormData();
     form.append("file", file);
     form.append("api_key", signed.apiKey);
     form.append("timestamp", String(signed.timestamp));
-    form.append("folder", signed.folder);
+    form.append("public_id", signed.publicId);
     form.append("signature", signed.signature);
 
     const xhr = new XMLHttpRequest();
@@ -69,6 +70,8 @@ function postToCloudinary(
       }
     };
     xhr.onerror = () => reject(new Error("Network error"));
+    xhr.onabort = () => reject(new Error("Aborted"));
+    onStart(xhr);
     xhr.send(form);
   });
 }
@@ -83,6 +86,8 @@ export function ImageUpload({
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const mountedRef = useRef(true);
+  const busyRef = useRef(false);
+  const xhrRef = useRef<XMLHttpRequest | null>(null);
   const uploadRef = useRef<(file: File) => void>(() => {});
   const [dragging, setDragging] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
@@ -93,15 +98,20 @@ export function ImageUpload({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      xhrRef.current?.abort();
     };
   }, []);
 
   async function upload(file: File) {
+    if (busyRef.current) {
+      return;
+    }
     const error = validateReceiptFile(file);
     if (error) {
       toast.error(error);
       return;
     }
+    busyRef.current = true;
     setProgress(0);
     onUploadingChange?.(true);
     try {
@@ -109,11 +119,18 @@ export function ImageUpload({
       if (!signed.success) {
         throw new Error(signed.error);
       }
-      const result = await postToCloudinary(file, signed.data, (percent) => {
-        if (mountedRef.current) {
-          setProgress(percent);
-        }
-      });
+      const result = await postToCloudinary(
+        file,
+        signed.data,
+        (percent) => {
+          if (mountedRef.current) {
+            setProgress(percent);
+          }
+        },
+        (xhr) => {
+          xhrRef.current = xhr;
+        },
+      );
       if (mountedRef.current) {
         onChange({ url: result.secure_url, publicId: result.public_id });
       }
@@ -123,10 +140,12 @@ export function ImageUpload({
         toast.error("Tải ảnh thất bại, thử lại");
       }
     } finally {
+      busyRef.current = false;
+      xhrRef.current = null;
       if (mountedRef.current) {
         setProgress(null);
+        onUploadingChange?.(false);
       }
-      onUploadingChange?.(false);
     }
   }
 
