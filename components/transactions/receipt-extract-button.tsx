@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -31,16 +31,46 @@ export interface ReceiptFill {
 }
 
 interface ReceiptExtractButtonProps {
-  receipts: ReceiptImage[];
+  loading: boolean;
   disabled?: boolean;
-  onApply: (fill: ReceiptFill) => void;
+  onClick: () => void;
 }
 
+/** Trigger only; state and result dialog live in useReceiptExtraction. */
 export function ReceiptExtractButton({
-  receipts,
+  loading,
   disabled,
-  onApply,
+  onClick,
 }: ReceiptExtractButtonProps) {
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      disabled={disabled || loading}
+      onClick={onClick}
+    >
+      {loading ? (
+        <Loader2 className="size-4 animate-spin" />
+      ) : (
+        <Sparkles className="size-4" />
+      )}
+      {loading ? "Đang đọc..." : "Đọc hoá đơn"}
+    </Button>
+  );
+}
+
+export interface ReceiptExtraction {
+  loading: boolean;
+  read: (receipts: ReceiptImage[]) => void;
+  /** Result dialog: render it outside any popover so closing that popover
+   *  does not drop a read in progress or its result. */
+  dialog: ReactNode;
+}
+
+export function useReceiptExtraction(
+  onApply: (fill: ReceiptFill) => void,
+): ReceiptExtraction {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<ExtractionResult | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
@@ -48,8 +78,10 @@ export function ReceiptExtractButton({
   // Images as they were when read: the result's 1-based indexes refer to them.
   const [images, setImages] = useState<ReceiptImage[]>([]);
 
-  async function read() {
-    const snapshot = receipts;
+  async function read(snapshot: ReceiptImage[]) {
+    if (snapshot.length === 0) {
+      return;
+    }
     setLoading(true);
     try {
       const response = await extractReceiptsAction({
@@ -82,22 +114,7 @@ export function ReceiptExtractButton({
 
   const fill = result ? combineSelected(result.receipts, selected) : null;
 
-  return (
-    <>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={disabled || loading || receipts.length === 0}
-        onClick={() => void read()}
-      >
-        {loading ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : (
-          <Sparkles className="size-4" />
-        )}
-        {loading ? "Đang đọc..." : "Đọc hoá đơn"}
-      </Button>
+  const dialog = (
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg" data-receipt-ocr-dialog="">
           <DialogHeader>
@@ -196,6 +213,11 @@ export function ReceiptExtractButton({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
   );
+
+  return {
+    loading,
+    read: (receipts) => void read(receipts),
+    dialog,
+  };
 }

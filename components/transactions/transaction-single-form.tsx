@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -30,8 +30,10 @@ import { ImageUpload } from "@/components/image-upload";
 import { formatVnd } from "@/lib/format";
 import {
   ReceiptExtractButton,
+  useReceiptExtraction,
   type ReceiptFill,
 } from "@/components/transactions/receipt-extract-button";
+import { undoFill } from "@/lib/receipt-ocr";
 import {
   TimeInput,
   applyDatePart,
@@ -117,33 +119,52 @@ export function TransactionSingleForm({
     [allCategories, type],
   );
 
+  // Latest values for the undo toast, which runs after later edits.
+  const fillFields = { amount, occurredAt, note, categoryId, categorySource };
+  const fillFieldsRef = useRef(fillFields);
+  useEffect(() => {
+    fillFieldsRef.current = fillFields;
+  });
+
   function applyExtraction(fill: ReceiptFill) {
-    const previous = { amount, occurredAt, note, categoryId, categorySource };
-    setAmount(fill.amount);
-    applyHint(type, fill.amount);
-    if (fill.occurredAt) {
-      setOccurredAt(new Date(fill.occurredAt));
-    }
-    if (note.trim() === "") {
-      setNote(fill.note);
-    }
+    const previous = fillFields;
+    const nextCategory = applyHint(type, fill.amount);
+    const applied = {
+      amount: fill.amount as number | "",
+      occurredAt: fill.occurredAt ? new Date(fill.occurredAt) : occurredAt,
+      note: note.trim() === "" ? fill.note : note,
+      categoryId: nextCategory?.categoryId ?? categoryId,
+      categorySource: nextCategory?.source ?? categorySource,
+    };
+    setAmount(applied.amount);
+    setOccurredAt(applied.occurredAt);
+    setNote(applied.note);
     toast.success(`Đã điền ${formatVnd(fill.amount)} từ ${fill.count} hoá đơn`, {
+      // A new read replaces the previous toast and its (older) undo.
+      id: "receipt-ocr-fill",
       action: {
         label: "Hoàn tác",
         onClick: () => {
-          setAmount(previous.amount);
-          setOccurredAt(previous.occurredAt);
-          setNote(previous.note);
-          setCategoryId(previous.categoryId);
-          setCategorySource(previous.categorySource);
+          const patch = undoFill(fillFieldsRef.current, applied, previous, [
+            ["categoryId", "categorySource"],
+          ]);
+          if ("amount" in patch) setAmount(previous.amount);
+          if ("occurredAt" in patch) setOccurredAt(previous.occurredAt);
+          if ("note" in patch) setNote(previous.note);
+          if ("categoryId" in patch) {
+            setCategoryId(previous.categoryId);
+            setCategorySource(previous.categorySource);
+          }
         },
       },
     });
   }
 
+  const extraction = useReceiptExtraction(applyExtraction);
+
   function applyHint(nextType: TransactionType, nextAmount: number | "") {
     if (nextType === "transfer") {
-      return;
+      return null;
     }
     const next = nextCategoryState({
       hint: hintFor(hints, nextType, nextAmount),
@@ -157,6 +178,7 @@ export function TransactionSingleForm({
     });
     setCategoryId(next.categoryId);
     setCategorySource(next.source);
+    return next;
   }
 
   async function onSubmit() {
@@ -288,13 +310,14 @@ export function TransactionSingleForm({
             footer={
               type === "transfer" || receipts.length === 0 ? null : (
                 <ReceiptExtractButton
-                  receipts={receipts}
+                  loading={extraction.loading}
                   disabled={uploading}
-                  onApply={applyExtraction}
+                  onClick={() => extraction.read(receipts)}
                 />
               )
             }
           />
+          {extraction.dialog}
         </Field>
       </div>
       <DialogFooter>

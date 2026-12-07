@@ -155,3 +155,33 @@ export function combineSelected(
 export function formatImageList(indexes: number[]): string {
   return indexes.join(", ");
 }
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a instanceof Date && b instanceof Date) {
+    return a.getTime() === b.getTime();
+  }
+  return Object.is(a, b);
+}
+
+/**
+ * Patch that undoes a receipt fill: each field goes back to `previous` only if
+ * it still holds the value the fill wrote, so later user edits survive.
+ * Fields in a `linked` group are restored together or not at all.
+ */
+export function undoFill<T extends Record<string, unknown>>(
+  current: T,
+  applied: T,
+  previous: T,
+  linked: ReadonlyArray<ReadonlyArray<keyof T>> = [],
+): Partial<T> {
+  const keys = Object.keys(previous) as (keyof T)[];
+  const untouched = (key: keyof T) => sameValue(current[key], applied[key]);
+  const patch: Partial<T> = {};
+  for (const key of keys) {
+    const group = linked.find((item) => item.includes(key)) ?? [key];
+    if (group.every(untouched)) {
+      patch[key] = previous[key];
+    }
+  }
+  return patch;
+}

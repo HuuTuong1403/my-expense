@@ -7,6 +7,7 @@ import {
   normalizeExtraction,
   vnLocalToIso,
   type ExtractedReceipt,
+  undoFill,
 } from "@/lib/receipt-ocr";
 
 describe("vnLocalToIso", () => {
@@ -153,5 +154,33 @@ describe("extractReceiptsInputSchema", () => {
 describe("formatImageList", () => {
   it("joins image numbers with commas", () => {
     expect(formatImageList([3, 4])).toBe("3, 4");
+  });
+});
+
+describe("undoFill", () => {
+  const previous = { amount: 10, note: "", occurredAt: new Date("2026-12-01T03:00:00Z") };
+  const applied = { amount: 50, note: "Circle K", occurredAt: new Date("2026-12-07T16:30:00Z") };
+
+  it("restores every field the user has not touched since the fill", () => {
+    const current = { ...applied, occurredAt: new Date(applied.occurredAt) };
+    expect(undoFill(current, applied, previous)).toEqual(previous);
+  });
+
+  it("keeps fields the user edited after the fill", () => {
+    const current = { ...applied, note: "Circle K - mua nước" };
+    expect(undoFill(current, applied, previous)).toEqual({
+      amount: 10,
+      occurredAt: previous.occurredAt,
+    });
+  });
+
+  it("restores linked fields only when all of them are untouched", () => {
+    const prev = { categoryId: "a", categorySource: "hint" };
+    const app = { categoryId: "b", categorySource: "hint" };
+    const linked = [["categoryId", "categorySource"] as const];
+    expect(
+      undoFill({ categoryId: "b", categorySource: "user" }, app, prev, linked),
+    ).toEqual({});
+    expect(undoFill({ ...app }, app, prev, linked)).toEqual(prev);
   });
 });

@@ -92,9 +92,16 @@ export function TransactionBulkForm({ onDone, onCancel }: TransactionBulkFormPro
   const summary = summarizeRows(resolvedRows);
   const anyUploading = rows.some((row) => row.uploading);
 
-  function updateRow(key: string, patch: Partial<BulkRow>) {
+  function updateRow(
+    key: string,
+    patch: Partial<BulkRow> | ((row: BulkRow) => Partial<BulkRow>),
+  ) {
     setRows((current) =>
-      current.map((row) => (row.key === key ? { ...row, ...patch } : row)),
+      current.map((row) =>
+        row.key === key
+          ? { ...row, ...(typeof patch === "function" ? patch(row) : patch) }
+          : row,
+      ),
     );
   }
 

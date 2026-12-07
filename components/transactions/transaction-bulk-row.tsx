@@ -22,8 +22,10 @@ import { CategoryTreeSelect } from "@/components/category-tree-select";
 import { ImageUpload } from "@/components/image-upload";
 import {
   ReceiptExtractButton,
+  useReceiptExtraction,
   type ReceiptFill,
 } from "@/components/transactions/receipt-extract-button";
+import { undoFill } from "@/lib/receipt-ocr";
 import { toast } from "sonner";
 import { formatVnd } from "@/lib/format";
 import { AutoBadge } from "@/components/transactions/transaction-single-form";
@@ -46,7 +48,9 @@ interface TransactionBulkRowProps {
   wallets: WalletClient[];
   hints: CategoryHints | undefined;
   defaultDate: Date;
-  onChange: (patch: Partial<BulkRow>) => void;
+  onChange: (
+    patch: Partial<BulkRow> | ((row: BulkRow) => Partial<BulkRow>),
+  ) => void;
   onRemove: () => void;
   onEnterLast?: () => void;
   amountRef?: React.Ref<HTMLInputElement>;
@@ -83,7 +87,7 @@ export function TransactionBulkRow({
   }
 
   function applyExtraction(fill: ReceiptFill) {
-    const previous: Partial<BulkRow> = {
+    const previous = {
       amount: row.amount,
       categoryId: row.categoryId,
       categorySource: row.categorySource,
@@ -91,18 +95,32 @@ export function TransactionBulkRow({
       dateTouched: row.dateTouched,
       note: row.note,
     };
-    onChange({
-      amount: fill.amount,
+    const applied = {
+      amount: fill.amount as BulkRow["amount"],
       ...hintPatch(row.type, fill.amount),
       ...(fill.occurredAt
         ? { occurredAt: new Date(fill.occurredAt), dateTouched: true }
-        : {}),
-      ...(row.note.trim() ? {} : { note: fill.note }),
-    });
+        : { occurredAt: row.occurredAt, dateTouched: row.dateTouched }),
+      note: row.note.trim() ? row.note : fill.note,
+    };
+    onChange(applied);
     toast.success(`Đã điền ${formatVnd(fill.amount)} từ ${fill.count} hoá đơn`, {
-      action: { label: "Hoàn tác", onClick: () => onChange(previous) },
+      // One toast per row: a new read replaces the older undo.
+      id: `receipt-ocr-fill-${row.key}`,
+      action: {
+        label: "Hoàn tác",
+        onClick: () =>
+          onChange((current) =>
+            undoFill(current, applied, previous, [
+              ["categoryId", "categorySource"],
+              ["occurredAt", "dateTouched"],
+            ]),
+          ),
+      },
     });
   }
+
+  const extraction = useReceiptExtraction(applyExtraction);
 
   const sameDay = toVnDateKey(row.occurredAt) === toVnDateKey(defaultDate);
 
@@ -217,13 +235,14 @@ export function TransactionBulkRow({
         footer={
           row.receipts.length === 0 ? null : (
             <ReceiptExtractButton
-              receipts={row.receipts}
+              loading={extraction.loading}
               disabled={row.uploading}
-              onApply={applyExtraction}
+              onClick={() => extraction.read(row.receipts)}
             />
           )
         }
       />
+      {extraction.dialog}
       <Button
         type="button"
         size="icon-sm"
