@@ -1,5 +1,5 @@
-import mongoose, { Schema, models, model } from "mongoose";
-import { applyIdTransform } from "@/lib/schema";
+import { Schema } from "mongoose";
+import { applyIdTransform, defineModel } from "@/lib/schema";
 import type { ThemeMode } from "@/types";
 
 export interface IWebAuthnCredential {
@@ -64,4 +64,4 @@ const UserSchema = new Schema<IUser>(
 applyIdTransform(UserSchema);
 
 export const User =
-  (models.User as mongoose.Model<IUser>) || model<IUser>("User", UserSchema);
+  defineModel<IUser>("User", UserSchema);

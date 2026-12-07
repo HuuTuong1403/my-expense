@@ -1,5 +1,5 @@
-import mongoose, { Schema, models, model } from "mongoose";
-import { applyIdTransform } from "@/lib/schema";
+import mongoose, { Schema } from "mongoose";
+import { applyIdTransform, defineModel } from "@/lib/schema";
 
 export interface IBudget {
   userId: mongoose.Types.ObjectId;
@@ -36,5 +36,4 @@ BudgetSchema.index(
 applyIdTransform(BudgetSchema);
 
 export const Budget =
-  (models.Budget as mongoose.Model<IBudget>) ||
-  model<IBudget>("Budget", BudgetSchema);
+  defineModel<IBudget>("Budget", BudgetSchema);

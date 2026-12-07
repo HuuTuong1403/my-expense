@@ -1,5 +1,5 @@
-import mongoose, { Schema, models, model } from "mongoose";
-import { applyIdTransform } from "@/lib/schema";
+import mongoose, { Schema } from "mongoose";
+import { applyIdTransform, defineModel } from "@/lib/schema";
 import type { WalletType } from "@/types";
 
 export interface IWallet {
@@ -40,5 +40,4 @@ WalletSchema.index({ userId: 1, sortOrder: 1 });
 applyIdTransform(WalletSchema);
 
 export const Wallet =
-  (models.Wallet as mongoose.Model<IWallet>) ||
-  model<IWallet>("Wallet", WalletSchema);
+  defineModel<IWallet>("Wallet", WalletSchema);

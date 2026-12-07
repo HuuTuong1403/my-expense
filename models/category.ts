@@ -1,5 +1,5 @@
-import mongoose, { Schema, models, model } from "mongoose";
-import { applyIdTransform } from "@/lib/schema";
+import mongoose, { Schema } from "mongoose";
+import { applyIdTransform, defineModel } from "@/lib/schema";
 import type { CategoryKind } from "@/types";
 
 export interface ICategory {
@@ -36,5 +36,4 @@ CategorySchema.index({ userId: 1, kind: 1, sortOrder: 1 });
 applyIdTransform(CategorySchema);
 
 export const Category =
-  (models.Category as mongoose.Model<ICategory>) ||
-  model<ICategory>("Category", CategorySchema);
+  defineModel<ICategory>("Category", CategorySchema);

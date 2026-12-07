@@ -1,5 +1,5 @@
-import mongoose, { Schema, models, model } from "mongoose";
-import { applyIdTransform } from "@/lib/schema";
+import mongoose, { Schema } from "mongoose";
+import { applyIdTransform, defineModel } from "@/lib/schema";
 import type { TransactionType } from "@/types";
 
 export interface ITransaction {
@@ -44,5 +44,4 @@ TransactionSchema.index({ userId: 1, categoryId: 1 });
 applyIdTransform(TransactionSchema);
 
 export const Transaction =
-  (models.Transaction as mongoose.Model<ITransaction>) ||
-  model<ITransaction>("Transaction", TransactionSchema);
+  defineModel<ITransaction>("Transaction", TransactionSchema);

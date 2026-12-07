@@ -1,5 +1,5 @@
-import mongoose, { Schema, models, model } from "mongoose";
-import { applyIdTransform } from "@/lib/schema";
+import mongoose, { Schema } from "mongoose";
+import { applyIdTransform, defineModel } from "@/lib/schema";
 import type { SavingsAccountStatus } from "@/types";
 
 export interface ISavingsAccount {
@@ -50,5 +50,4 @@ SavingsAccountSchema.index({ userId: 1, status: 1 });
 applyIdTransform(SavingsAccountSchema);
 
 export const SavingsAccount =
-  (models.SavingsAccount as mongoose.Model<ISavingsAccount>) ||
-  model<ISavingsAccount>("SavingsAccount", SavingsAccountSchema);
+  defineModel<ISavingsAccount>("SavingsAccount", SavingsAccountSchema);
