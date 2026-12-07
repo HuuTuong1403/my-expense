@@ -1,0 +1,157 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildOcrPrompt,
+  combineSelected,
+  extractReceiptsInputSchema,
+  formatImageList,
+  normalizeExtraction,
+  vnLocalToIso,
+  type ExtractedReceipt,
+} from "@/lib/receipt-ocr";
+
+describe("vnLocalToIso", () => {
+  it("converts Vietnam local time to UTC, keeping the VN day", () => {
+    expect(vnLocalToIso("2026-12-07 23:30")).toBe("2026-12-07T16:30:00.000Z");
+  });
+
+  it("treats a bare date as midnight Vietnam time", () => {
+    expect(vnLocalToIso("2026-12-07")).toBe("2026-12-06T17:00:00.000Z");
+  });
+
+  it("rejects impossible or differently formatted dates", () => {
+    expect(vnLocalToIso("2026-02-30 10:00")).toBeNull();
+    expect(vnLocalToIso("07/12/2026")).toBeNull();
+    expect(vnLocalToIso("2026-12-07 25:00")).toBeNull();
+  });
+});
+
+describe("buildOcrPrompt", () => {
+  it("mentions the image count, the grouping rule and VND", () => {
+    const prompt = buildOcrPrompt(3);
+    expect(prompt).toContain("3");
+    expect(prompt).toContain("cùng một hoá đơn");
+    expect(prompt).toContain("VND");
+  });
+});
+
+describe("normalizeExtraction", () => {
+  const item = (
+    imageIndexes: number[],
+    extra: Partial<{ total: number | null; date: string | null; merchant: string | null }> = {},
+  ) => ({ imageIndexes, total: 1000, date: null, merchant: null, ...extra });
+
+  it("normalizes a receipt photographed in two images", () => {
+    expect(
+      normalizeExtraction(
+        {
+          receipts: [
+            item([1, 2], {
+              total: 125000,
+              date: "2026-12-07 08:15",
+              merchant: " Highlands ",
+            }),
+          ],
+        },
+        3,
+      ),
+    ).toEqual({
+      receipts: [
+        {
+          imageIndexes: [1, 2],
+          total: 125000,
+          occurredAt: "2026-12-07T01:15:00.000Z",
+          merchant: "Highlands",
+        },
+      ],
+      unmatchedImages: [3],
+    });
+  });
+
+  it("drops out-of-range or non-integer image indexes and empty receipts", () => {
+    const result = normalizeExtraction(
+      { receipts: [item([7]), item([0, 1.5]), item([2, 9])] },
+      3,
+    );
+    expect(result.receipts.map((receipt) => receipt.imageIndexes)).toEqual([[2]]);
+    expect(result.unmatchedImages).toEqual([1, 3]);
+  });
+
+  it("keeps an image only in the first receipt that claims it", () => {
+    const result = normalizeExtraction({ receipts: [item([1]), item([1, 2])] }, 2);
+    expect(result.receipts.map((receipt) => receipt.imageIndexes)).toEqual([[1], [2]]);
+  });
+
+  it("nulls invalid totals and rounds valid ones", () => {
+    const result = normalizeExtraction(
+      {
+        receipts: [
+          item([1], { total: -5 }),
+          item([2], { total: 0 }),
+          item([3], { total: Number.NaN }),
+          item([4], { total: 99999.6 }),
+        ],
+      },
+      4,
+    );
+    expect(result.receipts.map((receipt) => receipt.total)).toEqual([
+      null,
+      null,
+      null,
+      100000,
+    ]);
+  });
+
+  it("nulls empty merchants and caps long ones at 100 characters", () => {
+    const result = normalizeExtraction(
+      { receipts: [item([1], { merchant: "" }), item([2], { merchant: "x".repeat(150) })] },
+      2,
+    );
+    expect(result.receipts[0].merchant).toBeNull();
+    expect(result.receipts[1].merchant).toHaveLength(100);
+  });
+});
+
+describe("combineSelected", () => {
+  const receipts: ExtractedReceipt[] = [
+    { imageIndexes: [2], total: 100000, occurredAt: "X", merchant: "A" },
+    { imageIndexes: [1], total: 50000, occurredAt: "Y", merchant: "B" },
+    { imageIndexes: [3], total: null, occurredAt: null, merchant: "A" },
+  ];
+
+  it("sums totals, takes the date of the earliest image and joins unique merchants", () => {
+    expect(combineSelected(receipts, [0, 1, 2])).toEqual({
+      amount: 150000,
+      occurredAt: "Y",
+      note: "B, A",
+    });
+  });
+
+  it("returns an empty fill when nothing is selected", () => {
+    expect(combineSelected(receipts, [])).toEqual({
+      amount: 0,
+      occurredAt: null,
+      note: "",
+    });
+  });
+});
+
+describe("extractReceiptsInputSchema", () => {
+  it("requires 1 to 5 distinct public ids", () => {
+    expect(extractReceiptsInputSchema.safeParse({ publicIds: [] }).success).toBe(false);
+    expect(
+      extractReceiptsInputSchema.safeParse({
+        publicIds: ["a", "b", "c", "d", "e", "f"],
+      }).success,
+    ).toBe(false);
+    expect(
+      extractReceiptsInputSchema.safeParse({ publicIds: ["a", "a"] }).error?.issues[0]
+        ?.message,
+    ).toBe("Ảnh hoá đơn không hợp lệ");
+  });
+});
+
+describe("formatImageList", () => {
+  it("joins image numbers with commas", () => {
+    expect(formatImageList([3, 4])).toBe("3, 4");
+  });
+});
