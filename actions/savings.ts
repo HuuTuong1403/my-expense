@@ -485,3 +485,77 @@ export async function previewCloseInterestAction(id: string) {
   });
   return ok({ principal, interest, total: principal + interest });
 }
+
+async function findOwnedAccount(userId: string, id: string) {
+  if (!mongoose.isValidObjectId(id)) {
+    return null;
+  }
+  return SavingsAccount.findOne({ _id: id, userId });
+}
+
+function relatedTxFilter(userId: string, walletId: mongoose.Types.ObjectId) {
+  return {
+    userId,
+    $or: [{ walletId }, { fromWalletId: walletId }, { toWalletId: walletId }],
+  };
+}
+
+export async function previewDeleteSavingsAction(id: string) {
+  if (!mongoose.isValidObjectId(id)) {
+    return fail("Dữ liệu không hợp lệ");
+  }
+  const userId = await requireUserId();
+  const account = await findOwnedAccount(userId, id);
+  if (!account) {
+    return fail("Không tìm thấy sổ tiết kiệm");
+  }
+  const transactionCount = await Transaction.countDocuments(
+    relatedTxFilter(userId, account.walletId),
+  );
+  return ok({ transactionCount });
+}
+
+export async function deleteSavingsAccountAction(id: string) {
+  if (!mongoose.isValidObjectId(id)) {
+    return fail("Dữ liệu không hợp lệ");
+  }
+  const userId = await requireUserId();
+  const account = await findOwnedAccount(userId, id);
+  if (!account) {
+    return fail("Không tìm thấy sổ tiết kiệm");
+  }
+
+  try {
+    const deletedTransactions = await withMongoTransaction(async (session) => {
+      const txs = await Transaction.find(
+        relatedTxFilter(userId, account.walletId),
+      ).session(session);
+      for (const tx of txs) {
+        await applyBalanceDelta(
+          session,
+          userId,
+          {
+            type: tx.type,
+            amount: tx.amount,
+            walletId: tx.walletId ? String(tx.walletId) : null,
+            fromWalletId: tx.fromWalletId ? String(tx.fromWalletId) : null,
+            toWalletId: tx.toWalletId ? String(tx.toWalletId) : null,
+          },
+          -1,
+        );
+        await tx.deleteOne({ session });
+      }
+      await Wallet.deleteOne({ _id: account.walletId, userId }, { session });
+      await SavingsAccount.deleteOne({ _id: account._id, userId }, { session });
+      return txs.length;
+    });
+
+    revalidateSavings();
+    revalidatePath("/reports");
+    revalidatePath("/budgets");
+    return ok({ deletedTransactions });
+  } catch (error) {
+    console.error(error);
+    return fail("Không xoá được sổ tiết kiệm");
+  }
+}
