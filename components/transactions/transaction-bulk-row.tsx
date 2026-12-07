@@ -20,6 +20,12 @@ import { Calendar } from "@/components/ui/calendar";
 import { AmountInput } from "@/components/amount-input";
 import { CategoryTreeSelect } from "@/components/category-tree-select";
 import { ImageUpload } from "@/components/image-upload";
+import {
+  ReceiptExtractButton,
+  type ReceiptFill,
+} from "@/components/transactions/receipt-extract-button";
+import { toast } from "sonner";
+import { formatVnd } from "@/lib/format";
 import { AutoBadge } from "@/components/transactions/transaction-single-form";
 import { applyDatePart } from "@/components/time-input";
 import type { BulkRow } from "@/lib/bulk-rows";
@@ -74,6 +80,28 @@ export function TransactionBulkRow({
       categoryKindMatches: categoryKindMatches(categories, row.categoryId, type),
     });
     return { categoryId: next.categoryId, categorySource: next.source };
+  }
+
+  function applyExtraction(fill: ReceiptFill) {
+    const previous: Partial<BulkRow> = {
+      amount: row.amount,
+      categoryId: row.categoryId,
+      categorySource: row.categorySource,
+      occurredAt: row.occurredAt,
+      dateTouched: row.dateTouched,
+      note: row.note,
+    };
+    onChange({
+      amount: fill.amount,
+      ...hintPatch(row.type, fill.amount),
+      ...(fill.occurredAt
+        ? { occurredAt: new Date(fill.occurredAt), dateTouched: true }
+        : {}),
+      ...(row.note.trim() ? {} : { note: fill.note }),
+    });
+    toast.success(`Đã điền ${formatVnd(fill.amount)} từ ${fill.count} hoá đơn`, {
+      action: { label: "Hoàn tác", onClick: () => onChange(previous) },
+    });
   }
 
   const sameDay = toVnDateKey(row.occurredAt) === toVnDateKey(defaultDate);
@@ -186,6 +214,15 @@ export function TransactionBulkRow({
         value={row.receipts}
         onChange={(receipts) => onChange({ receipts })}
         onUploadingChange={(uploading) => onChange({ uploading })}
+        footer={
+          row.type === "transfer" || row.receipts.length === 0 ? null : (
+            <ReceiptExtractButton
+              receipts={row.receipts}
+              disabled={row.uploading}
+              onApply={applyExtraction}
+            />
+          )
+        }
       />
       <Button
         type="button"

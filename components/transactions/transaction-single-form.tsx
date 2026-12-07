@@ -27,6 +27,11 @@ import { CategoryTreeSelect } from "@/components/category-tree-select";
 import { AmountInput, parseAmountInput } from "@/components/amount-input";
 import { DatePicker } from "@/components/date-picker";
 import { ImageUpload } from "@/components/image-upload";
+import { formatVnd } from "@/lib/format";
+import {
+  ReceiptExtractButton,
+  type ReceiptFill,
+} from "@/components/transactions/receipt-extract-button";
 import {
   TimeInput,
   applyDatePart,
@@ -111,6 +116,30 @@ export function TransactionSingleForm({
       ),
     [allCategories, type],
   );
+
+  function applyExtraction(fill: ReceiptFill) {
+    const previous = { amount, occurredAt, note, categoryId, categorySource };
+    setAmount(fill.amount);
+    applyHint(type, fill.amount);
+    if (fill.occurredAt) {
+      setOccurredAt(new Date(fill.occurredAt));
+    }
+    if (note.trim() === "") {
+      setNote(fill.note);
+    }
+    toast.success(`Đã điền ${formatVnd(fill.amount)} từ ${fill.count} hoá đơn`, {
+      action: {
+        label: "Hoàn tác",
+        onClick: () => {
+          setAmount(previous.amount);
+          setOccurredAt(previous.occurredAt);
+          setNote(previous.note);
+          setCategoryId(previous.categoryId);
+          setCategorySource(previous.categorySource);
+        },
+      },
+    });
+  }
 
   function applyHint(nextType: TransactionType, nextAmount: number | "") {
     if (nextType === "transfer") {
@@ -256,6 +285,15 @@ export function TransactionSingleForm({
             value={receipts}
             onChange={setReceipts}
             onUploadingChange={setUploading}
+            footer={
+              type === "transfer" || receipts.length === 0 ? null : (
+                <ReceiptExtractButton
+                  receipts={receipts}
+                  disabled={uploading}
+                  onApply={applyExtraction}
+                />
+              )
+            }
           />
         </Field>
       </div>

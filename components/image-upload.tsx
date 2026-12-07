@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type ReactNode,
+} from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Progress } from "@/components/ui/progress";
@@ -32,6 +38,15 @@ export interface ImageUploadProps {
   pasteScope?: "document" | "container";
   size?: "default" | "compact";
   max?: number;
+  /** Rendered under the gallery (also inside the compact popover). */
+  footer?: ReactNode;
+}
+
+function isInsideDialog(target: EventTarget | null) {
+  return (
+    target instanceof Element &&
+    Boolean(target.closest("[data-slot=dialog-content], [data-slot=dialog-overlay]"))
+  );
 }
 
 interface PendingUpload {
@@ -99,6 +114,7 @@ export function ImageUpload({
   pasteScope = "document",
   size = "default",
   max = RECEIPT_MAX_COUNT,
+  footer,
 }: ImageUploadProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -340,6 +356,7 @@ export function ImageUpload({
       <span className="text-xs text-muted-foreground">
         {value.length}/{max} ảnh
       </span>
+      {footer}
     </div>
   );
 
@@ -402,6 +419,18 @@ export function ImageUpload({
           <PopoverContent
             className="w-80"
             align="end"
+            // A dialog opened from the footer (e.g. receipt reading) must not
+            // close the popover, which would unmount that dialog.
+            onFocusOutside={(event) => {
+              if (isInsideDialog(event.target)) {
+                event.preventDefault();
+              }
+            }}
+            onInteractOutside={(event) => {
+              if (isInsideDialog(event.target)) {
+                event.preventDefault();
+              }
+            }}
             onPaste={(event) => {
               // The popover is portaled outside the row's paste scope.
               const files = pickImagesFromClipboard(event.clipboardData);

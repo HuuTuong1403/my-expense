@@ -1,0 +1,201 @@
+"use client";
+
+import { useState } from "react";
+import { Loader2, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { extractReceiptsAction } from "@/actions/receipt-ocr";
+import { formatTime, formatVnd, formatWeekdayDate } from "@/lib/format";
+import { receiptThumbUrl, type ReceiptImage } from "@/lib/receipt-image";
+import {
+  combineSelected,
+  formatImageList,
+  type ExtractionResult,
+} from "@/lib/receipt-ocr";
+import { cn } from "@/lib/utils";
+
+export interface ReceiptFill {
+  amount: number;
+  occurredAt: string | null;
+  note: string;
+  count: number;
+}
+
+interface ReceiptExtractButtonProps {
+  receipts: ReceiptImage[];
+  disabled?: boolean;
+  onApply: (fill: ReceiptFill) => void;
+}
+
+export function ReceiptExtractButton({
+  receipts,
+  disabled,
+  onApply,
+}: ReceiptExtractButtonProps) {
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<ExtractionResult | null>(null);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [open, setOpen] = useState(false);
+  // Images as they were when read: the result's 1-based indexes refer to them.
+  const [images, setImages] = useState<ReceiptImage[]>([]);
+
+  async function read() {
+    const snapshot = receipts;
+    setLoading(true);
+    try {
+      const response = await extractReceiptsAction({
+        publicIds: snapshot.map((image) => image.publicId),
+      });
+      if (!response.success) {
+        toast.error(response.error);
+        return;
+      }
+      if (!response.data || response.data.receipts.length === 0) {
+        toast("Không tìm thấy hoá đơn trong ảnh");
+        return;
+      }
+      const data = response.data;
+      setImages(snapshot);
+      setResult(data);
+      setSelected(
+        data.receipts.flatMap((receipt, index) =>
+          receipt.total !== null ? [index] : [],
+        ),
+      );
+      setOpen(true);
+    } catch (error) {
+      console.error(error);
+      toast.error("Không đọc được hoá đơn, thử lại");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const fill = result ? combineSelected(result.receipts, selected) : null;
+
+  return (
+    <>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={disabled || loading || receipts.length === 0}
+        onClick={() => void read()}
+      >
+        {loading ? (
+          <Loader2 className="size-4 animate-spin" />
+        ) : (
+          <Sparkles className="size-4" />
+        )}
+        {loading ? "Đang đọc..." : "Đọc hoá đơn"}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Kết quả đọc hoá đơn</DialogTitle>
+            <DialogDescription>
+              Chọn hoá đơn để cộng vào giao dịch. Kiểm tra lại trước khi lưu.
+            </DialogDescription>
+          </DialogHeader>
+          {result ? (
+            <div className="flex flex-col gap-2">
+              {result.receipts.map((receipt, index) => {
+                const readable = receipt.total !== null;
+                const checked = selected.includes(index);
+                return (
+                  <label
+                    key={receipt.imageIndexes.join("-")}
+                    className={cn(
+                      "flex items-center gap-3 rounded-md border p-2",
+                      readable ? "cursor-pointer" : "opacity-60",
+                    )}
+                  >
+                    <Checkbox
+                      checked={checked}
+                      disabled={!readable}
+                      onCheckedChange={(value) =>
+                        setSelected((current) =>
+                          value === true
+                            ? [...current, index]
+                            : current.filter((item) => item !== index),
+                        )
+                      }
+                      aria-label={`Chọn hoá đơn ${index + 1}`}
+                    />
+                    <div className="flex shrink-0 gap-1">
+                      {receipt.imageIndexes.map((imageIndex) => {
+                        const image = images[imageIndex - 1];
+                        return image ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            key={imageIndex}
+                            src={receiptThumbUrl(image.url)}
+                            alt={`Ảnh ${imageIndex}`}
+                            className="size-10 rounded object-cover"
+                          />
+                        ) : null;
+                      })}
+                    </div>
+                    <div className="min-w-0 flex-1 text-sm">
+                      <p className="truncate font-medium">
+                        {receipt.merchant ?? "Không rõ cửa hàng"}
+                      </p>
+                      {receipt.occurredAt ? (
+                        <p className="text-xs text-muted-foreground">
+                          {formatWeekdayDate(receipt.occurredAt)} ·{" "}
+                          {formatTime(receipt.occurredAt)}
+                        </p>
+                      ) : null}
+                    </div>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums">
+                      {readable
+                        ? formatVnd(receipt.total ?? 0)
+                        : "Không đọc được số tiền"}
+                    </span>
+                  </label>
+                );
+              })}
+              {result.unmatchedImages.length > 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  Ảnh {formatImageList(result.unmatchedImages)} không phải hoá đơn
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          <DialogFooter className="items-center sm:justify-between">
+            <span className="text-sm font-semibold">
+              Tổng: {formatVnd(fill?.amount ?? 0)}
+            </span>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                Huỷ
+              </Button>
+              <Button
+                type="button"
+                disabled={!fill || selected.length === 0}
+                onClick={() => {
+                  if (!fill) {
+                    return;
+                  }
+                  onApply({ ...fill, count: selected.length });
+                  setOpen(false);
+                }}
+              >
+                Điền vào giao dịch
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
