@@ -21,9 +21,11 @@ import {
 } from "@/lib/validations/transaction";
 import type { CalendarDayStat, TransactionClient, TransactionPage, TransactionTotals } from "@/types";
 import { getDayRange } from "@/lib/date-range";
-import { mkdir, writeFile } from "fs/promises";
-import path from "path";
-import crypto from "crypto";
+import {
+  destroyReceipt,
+  isOwnedReceipt,
+  signReceiptUpload,
+} from "@/lib/cloudinary";
 
 const PAGE_SIZE = 30;
 
@@ -217,6 +219,14 @@ export async function createTransactionAction(input: unknown) {
 
   const userId = await requireUserId();
   const payload = parsed.data;
+  if (
+    !isOwnedReceipt(userId, {
+      url: payload.receiptUrl,
+      publicId: payload.receiptPublicId,
+    })
+  ) {
+    return fail("Ảnh hoá đơn không hợp lệ");
+  }
 
   const created = await withMongoTransaction(async (session) => {
     const docs = await Transaction.create(
@@ -231,7 +241,8 @@ export async function createTransactionAction(input: unknown) {
           categoryId: toObjectId(payload.categoryId),
           occurredAt: new Date(payload.occurredAt),
           note: payload.note ?? "",
-          receiptPath: payload.receiptPath ?? null,
+          receiptUrl: payload.receiptUrl ?? null,
+          receiptPublicId: payload.receiptPublicId ?? null,
         },
       ],
       { session },
@@ -255,10 +266,20 @@ export async function updateTransactionAction(input: unknown) {
   }
 
   const userId = await requireUserId();
+  if (
+    !isOwnedReceipt(userId, {
+      url: parsed.data.receiptUrl,
+      publicId: parsed.data.receiptPublicId,
+    })
+  ) {
+    return fail("Ảnh hoá đơn không hợp lệ");
+  }
   const existing = await Transaction.findOne({ _id: parsed.data.id, userId });
   if (!existing) {
     return fail("Không tìm thấy giao dịch");
   }
+  const oldPublicId = existing.receiptPublicId;
+  const newPublicId = parsed.data.receiptPublicId ?? null;
 
   await withMongoTransaction(async (session) => {
     await applyBalanceDelta(
@@ -284,10 +305,15 @@ export async function updateTransactionAction(input: unknown) {
     existing.categoryId = toObjectId(parsed.data.categoryId);
     existing.occurredAt = new Date(parsed.data.occurredAt);
     existing.note = parsed.data.note ?? "";
-    existing.receiptPath = parsed.data.receiptPath ?? null;
+    existing.receiptUrl = parsed.data.receiptUrl ?? null;
+    existing.receiptPublicId = newPublicId;
     await existing.save({ session });
     await applyBalanceDelta(session, userId, parsed.data, 1);
   });
+
+  if (oldPublicId && oldPublicId !== newPublicId) {
+    await destroyReceipt(oldPublicId);
+  }
 
   revalidatePath("/");
   revalidatePath("/transactions");
@@ -325,6 +351,13 @@ export async function deleteTransactionsAction(input: unknown) {
     return { deleted: txs.length };
   });
 
+  await Promise.all(
+    txs
+      .map((tx) => tx.receiptPublicId)
+      .filter((id): id is string => Boolean(id))
+      .map((id) => destroyReceipt(id)),
+  );
+
   revalidatePath("/");
   revalidatePath("/transactions");
   revalidatePath("/wallets");
@@ -333,30 +366,12 @@ export async function deleteTransactionsAction(input: unknown) {
   return ok({ deleted: txs.length });
 }
 
-export async function uploadReceiptAction(formData: FormData) {
+export async function getReceiptUploadSignatureAction() {
   const userId = await requireUserId();
-  const file = formData.get("file");
-  if (!(file instanceof File)) {
-    return fail("Chưa chọn tệp");
+  try {
+    return ok(signReceiptUpload(userId));
+  } catch (error) {
+    console.error(error);
+    return fail("Chưa cấu hình Cloudinary");
   }
-  if (file.size > 5 * 1024 * 1024) {
-    return fail("Ảnh tối đa 5MB");
-  }
-  const allowed = ["image/jpeg", "image/png", "image/webp"];
-  if (!allowed.includes(file.type)) {
-    return fail("Chỉ chấp nhận JPEG, PNG hoặc WebP");
-  }
-
-  const ext =
-    file.type === "image/png"
-      ? "png"
-      : file.type === "image/webp"
-        ? "webp"
-        : "jpg";
-  const filename = `${crypto.randomUUID()}.${ext}`;
-  const dir = path.join(process.cwd(), "uploads", userId);
-  await mkdir(dir, { recursive: true });
-  const buffer = Buffer.from(await file.arrayBuffer());
-  await writeFile(path.join(dir, filename), buffer);
-  return ok({ receiptPath: `${userId}/${filename}` });
 }

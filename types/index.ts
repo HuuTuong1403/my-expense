@@ -68,7 +68,8 @@ export interface TransactionClient {
   categoryId: string | null;
   occurredAt: string;
   note: string;
-  receiptPath: string | null;
+  receiptUrl: string | null;
+  receiptPublicId: string | null;
   walletName?: string;
   fromWalletName?: string;
   toWalletName?: string;

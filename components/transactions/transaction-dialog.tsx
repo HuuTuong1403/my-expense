@@ -11,7 +11,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -27,7 +26,6 @@ import { listCategories } from "@/actions/categories";
 import {
   createTransactionAction,
   updateTransactionAction,
-  uploadReceiptAction,
 } from "@/actions/transactions";
 import { CategoryTreeSelect } from "@/components/category-tree-select";
 import { AmountInput, parseAmountInput } from "@/components/amount-input";
@@ -38,7 +36,16 @@ import {
   applyTimePart,
   formatTime24,
 } from "@/components/time-input";
+import type { ReceiptImage } from "@/lib/receipt-image";
 import type { TransactionClient, TransactionType } from "@/types";
+
+function toReceipt(
+  transaction?: TransactionClient | null,
+): ReceiptImage | null {
+  return transaction?.receiptUrl && transaction.receiptPublicId
+    ? { url: transaction.receiptUrl, publicId: transaction.receiptPublicId }
+    : null;
+}
 
 interface TransactionDialogProps {
   open: boolean;
@@ -68,8 +75,8 @@ export function TransactionDialog({
     () => new Date(transaction?.occurredAt ?? Date.now()),
   );
   const [note, setNote] = useState(transaction?.note ?? "");
-  const [receiptPath, setReceiptPath] = useState(
-    transaction?.receiptPath ?? null,
+  const [receipt, setReceipt] = useState<ReceiptImage | null>(
+    toReceipt(transaction),
   );
   const [pending, setPending] = useState(false);
 
@@ -94,7 +101,7 @@ export function TransactionDialog({
     setCategoryId(transaction?.categoryId ?? "");
     setOccurredAt(new Date(transaction?.occurredAt ?? Date.now()));
     setNote(transaction?.note ?? "");
-    setReceiptPath(transaction?.receiptPath ?? null);
+    setReceipt(toReceipt(transaction));
   }, [open, transaction]);
 
   const categories = useMemo(() => {
@@ -116,7 +123,8 @@ export function TransactionDialog({
       categoryId: type === "transfer" ? null : categoryId,
       occurredAt: new Date(occurredAt).toISOString(),
       note,
-      receiptPath,
+      receiptUrl: receipt?.url ?? null,
+      receiptPublicId: receipt?.publicId ?? null,
     };
     const result = transaction
       ? await updateTransactionAction(payload)
@@ -129,18 +137,6 @@ export function TransactionDialog({
     toast.success(transaction ? "Đã cập nhật giao dịch" : "Đã thêm giao dịch");
     await queryClient.invalidateQueries();
     onOpenChange(false);
-  }
-
-  async function onUpload(file: File) {
-    const formData = new FormData();
-    formData.append("file", file);
-    const result = await uploadReceiptAction(formData);
-    if (!result.success) {
-      toast.error(result.error);
-      return;
-    }
-    setReceiptPath(result.data?.receiptPath ?? null);
-    toast.success("Đã đính kèm hóa đơn");
   }
 
   return (
@@ -235,23 +231,6 @@ export function TransactionDialog({
               onChange={(event) => setNote(event.target.value)}
               rows={3}
             />
-          </Field>
-          <Field label="Hóa đơn">
-            <Input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) {
-                  void onUpload(file);
-                }
-              }}
-            />
-            {receiptPath ? (
-              <p className="text-xs text-muted-foreground">
-                Đã đính kèm ảnh hóa đơn
-              </p>
-            ) : null}
           </Field>
         </div>
         <DialogFooter>

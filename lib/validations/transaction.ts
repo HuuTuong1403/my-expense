@@ -10,9 +10,17 @@ export const transactionSchema = z
     categoryId: z.string().optional().nullable(),
     occurredAt: z.string().min(1, "Ngày bắt buộc"),
     note: z.string().max(1000).optional().default(""),
-    receiptPath: z.string().optional().nullable(),
+    receiptUrl: z.string().optional().nullable(),
+    receiptPublicId: z.string().optional().nullable(),
   })
   .superRefine((value, ctx) => {
+    if (Boolean(value.receiptUrl) !== Boolean(value.receiptPublicId)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Ảnh hoá đơn không hợp lệ",
+        path: ["receiptUrl"],
+      });
+    }
     if (value.type === "transfer") {
       if (!value.fromWalletId || !value.toWalletId) {
         ctx.addIssue({
