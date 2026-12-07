@@ -1,5 +1,3 @@
-@AGENTS.md
-
 # CLAUDE.md
 
 ## 1. Quy ước chung
@@ -36,7 +34,7 @@ npx shadcn@latest add <component>  # thêm component shadcn vào components/ui
 | Lưu ảnh | **Cloudinary** — trình duyệt upload trực tiếp bằng chữ ký do server cấp (`lib/cloudinary.ts`) |
 | Khác | `date-fns`, `exceljs` (import/export Excel), `@dnd-kit` (kéo thả sắp xếp) |
 
-> Next.js bản này có breaking changes so với kiến thức cũ — đọc `node_modules/next/dist/docs/` trước khi dùng API của Next (xem AGENTS.md).
+> Next.js bản này có breaking changes so với kiến thức cũ — đọc `node_modules/next/dist/docs/` trước khi dùng API của Next (xem block `nextjs-agent-rules` cuối file).
 
 ### Quy ước code
 - Import dùng alias `@/` (gốc repo).
@@ -79,7 +77,7 @@ Quy tắc:
 - Trước khi làm một tính năng, kiểm tra spec/plan liên quan trong hai thư mục trên và bám theo đó; nếu code thực tế khác spec, hỏi lại thay vì tự đoán.
 - Tính năng mới: viết spec vào `docs/superpowers/specs/YYYY-MM-DD-<ten-tinh-nang>-design.md`, sau đó plan vào `docs/superpowers/plans/YYYY-MM-DD-<ten-tinh-nang>.md`.
 
-Tài liệu khác: `AGENTS.md` (cảnh báo về phiên bản Next.js), `node_modules/next/dist/docs/` (tài liệu Next.js đúng phiên bản).
+Tài liệu khác: `node_modules/next/dist/docs/` (tài liệu Next.js đúng phiên bản).
 
 ## 4. Cấu trúc frontend
 
@@ -128,3 +126,13 @@ Pattern frontend:
 - Thư viện nặng chỉ chạy client (Highcharts, FullCalendar) tách thành `*-inner.tsx` và import qua `next/dynamic` với `ssr: false`.
 - Styling dùng Tailwind + `cn()` (`lib/utils.ts`); responsive mobile-first, breakpoint `md:` để chuyển giữa bottom nav và sidebar.
 - Thêm trang mới: tạo thư mục trong `app/(app)/`, thêm mục vào `NAV_ITEMS` (`components/layout/nav-links.tsx`) và kiểm tra `bottom-nav.tsx`.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
