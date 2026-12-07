@@ -1,1 +1,125 @@
 @AGENTS.md
+
+# CLAUDE.md
+
+## 1. Quy ước chung
+
+### Ngôn ngữ
+- **Luôn phản hồi bằng tiếng Việt** (giải thích, tóm tắt, câu hỏi, commit message mô tả cho người dùng).
+- Code, tên biến/hàm/file viết bằng tiếng Anh; text hiển thị trên UI và thông báo lỗi trả về người dùng viết bằng tiếng Việt (vd: `"Dữ liệu không hợp lệ"`).
+
+### Lệnh thường dùng
+```bash
+npm run dev      # chạy dev server (http://localhost:3000)
+npm run build    # build production (kiểm tra type + build)
+npm run start    # chạy bản build
+npm run lint     # ESLint (eslint-config-next)
+npx tsc --noEmit # kiểm tra type nhanh, không build
+npx shadcn@latest add <component>  # thêm component shadcn vào components/ui
+```
+- Chưa có test runner; xác minh thay đổi bằng `npm run lint`, `npx tsc --noEmit` và chạy thử app.
+- Biến môi trường (file `.env.local`): `MONGODB_URI` (bắt buộc), `AUTH_SECRET` (NextAuth), `AUTH_URL` (mặc định `http://localhost:3000`, dùng cho link reset mật khẩu và origin WebAuthn).
+
+### Công nghệ
+| Nhóm | Thư viện |
+|---|---|
+| Framework | **Next.js 16.3** (App Router, Turbopack, `proxy.ts` thay cho `middleware.ts`), **React 19.2**, TypeScript 5 |
+| Database | MongoDB + **Mongoose 8** (kết nối cache tại `lib/mongodb.ts`) |
+| Auth | **NextAuth v5 beta** (Credentials, JWT session) + **SimpleWebAuthn** (đăng nhập sinh trắc học), `bcryptjs` |
+| UI | **Tailwind CSS v4**, **shadcn/ui** (style `radix-nova`, package `radix-ui`), `lucide-react`, `react-icons`, `next-themes`, `sonner` (toast), `cmdk` |
+| Validate | **Zod 4** (`react-hook-form` + `@hookform/resolvers` đã cài nhưng chưa dùng) |
+| Data fetching client | **TanStack Query v5** (`staleTime` 20s, không refetch khi focus) |
+| Biểu đồ / lịch | Highcharts 13 (`@highcharts/react`), FullCalendar 6, `react-day-picker` |
+| Khác | `date-fns`, `exceljs` (import/export Excel), `@dnd-kit` (kéo thả sắp xếp) |
+
+> Next.js bản này có breaking changes so với kiến thức cũ — đọc `node_modules/next/dist/docs/` trước khi dùng API của Next (xem AGENTS.md).
+
+### Quy ước code
+- Import dùng alias `@/` (gốc repo).
+- **Server Actions** (`actions/*.ts`, có `"use server"`):
+  - Validate input bằng schema trong `lib/validations/*` với `safeParse`; lỗi trả về `fail(message)`.
+  - Lấy user bằng `requireUserId()` (`lib/session.ts`) — hàm này đồng thời gọi `connectDB()`. Mọi query **phải lọc theo `userId`**.
+  - Trả kết quả dạng `ActionResult` qua `ok(data)` / `fail(error)`; sau khi ghi dữ liệu gọi `revalidatePath(...)`.
+  - Document Mongoose phải qua `serializeDoc` / `serializeMany` (`lib/serialize.ts`) trước khi trả về client: `_id` → `id`, `Date` → ISO string, `ObjectId` → string. Kiểu dữ liệu phía client là các `*Client` trong `types/index.ts`.
+  - Thao tác ảnh hưởng số dư ví dùng `withMongoTransaction` + `applyBalanceDelta` (`lib/balance.ts`) để giữ `currentBalance` nhất quán.
+- **Models** (`models/*.ts`): khai báo interface `IXxx`, schema có `timestamps`, index theo `userId`, gọi `applyIdTransform`, export dạng `models.X || model("X", schema)` để tránh đăng ký lại khi hot reload.
+- Tiền tệ là VND, định dạng bằng `formatVnd` (`lib/format.ts`); dùng `components/amount-input.tsx` cho ô nhập tiền.
+
+## 2. Tổng quan dự án
+
+**my-expense — "Sổ thu chi cá nhân"**: ứng dụng web quản lý tài chính cá nhân, giao diện tiếng Việt, responsive (sidebar trên desktop, bottom nav trên mobile).
+
+Chức năng chính:
+- **Tổng quan (Dashboard)** — tổng số dư khả dụng, tóm tắt thu/chi.
+- **Giao dịch** — thu (`income`), chi (`expense`), chuyển ví (`transfer`); dạng danh sách + lịch; bộ lọc theo kỳ (`PeriodFilter`); đính kèm hoá đơn (lưu tại `uploads/`, phục vụ qua `/api/receipts/...`); import/export Excel.
+- **Ví** — loại `cash | bank | ewallet | credit | savings`; số dư ban đầu/hiện tại, có/không tính vào tổng, kéo thả sắp xếp, lưu trữ (archive).
+- **Sổ tiết kiệm** — mở sổ, gửi thêm, rút, tất toán (`lib/savings.ts`).
+- **Danh mục** — thu/chi, dạng cây (cha–con), icon & màu; dữ liệu mặc định được seed khi user vào app (`lib/seed-defaults.ts`).
+- **Ngân sách** — đặt ngân sách theo danh mục theo tháng, theo dõi đã chi.
+- **Báo cáo** — biểu đồ Highcharts.
+- **Cài đặt** — theme (light/dark/system), bật/tắt đăng nhập sinh trắc học (WebAuthn).
+- **Xác thực** — đăng ký, đăng nhập (email/mật khẩu hoặc WebAuthn), quên/đặt lại mật khẩu.
+
+Luồng xác thực:
+- `auth.ts` cấu hình NextAuth; `theme` và `biometricEnabled` được lưu trong JWT và cập nhật qua `session.update()`.
+- `proxy.ts` chặn route: chưa đăng nhập → redirect `/login?callbackUrl=...`; đã đăng nhập mà vào trang auth → redirect `/`. Route `/api/*` tự kiểm tra quyền.
+- `app/(app)/layout.tsx` kiểm tra session lần nữa, `ensureUserDefaults`, rồi nạp danh sách ví cho `SelectedWalletProvider`.
+
+## 3. Tài liệu quan trọng
+
+Tài liệu thiết kế và kế hoạch triển khai (theo quy trình superpowers) đặt trong:
+- `docs/superpowers/specs/` — **spec/thiết kế** tính năng (kết quả brainstorming): mục tiêu, phạm vi, data model, UI, edge case.
+- `docs/superpowers/plans/` — **kế hoạch triển khai** từng bước được sinh từ spec.
+
+Quy tắc:
+- Trước khi làm một tính năng, kiểm tra spec/plan liên quan trong hai thư mục trên và bám theo đó; nếu code thực tế khác spec, hỏi lại thay vì tự đoán.
+- Tính năng mới: viết spec vào `docs/superpowers/specs/YYYY-MM-DD-<ten-tinh-nang>-design.md`, sau đó plan vào `docs/superpowers/plans/YYYY-MM-DD-<ten-tinh-nang>.md`.
+- (Hiện hai thư mục này chưa được tạo — sẽ tạo khi có spec/plan đầu tiên.)
+
+Tài liệu khác: `AGENTS.md` (cảnh báo về phiên bản Next.js), `node_modules/next/dist/docs/` (tài liệu Next.js đúng phiên bản).
+
+## 4. Cấu trúc frontend
+
+```
+app/
+├── layout.tsx               # Root layout: font Geist, <Providers>, lang="vi"
+├── globals.css              # Tailwind v4 + biến theme shadcn
+├── (auth)/                  # Trang công khai: login, register, forgot-password, reset-password
+├── (app)/                   # Trang cần đăng nhập, bọc bởi AppShell
+│   ├── layout.tsx           # Kiểm tra session, seed dữ liệu, nạp ví
+│   ├── page.tsx             # Dashboard "/"
+│   ├── transactions/ wallets/ savings/ categories/ budgets/ reports/ settings/
+│   ├── loading.tsx, error.tsx
+└── api/
+    ├── auth/[...nextauth]/  # NextAuth handlers
+    ├── webauthn/            # register, authenticate
+    ├── export/              # transactions, template (Excel)
+    ├── import/transactions/ # import Excel
+    └── receipts/[...path]/  # phục vụ file hoá đơn từ uploads/
+
+components/
+├── ui/                      # shadcn/ui primitives — hạn chế sửa tay, thêm bằng shadcn CLI
+├── layout/                  # app-shell (sidebar + header + Sheet mobile), bottom-nav, nav-links (NAV_ITEMS)
+├── providers.tsx            # SessionProvider, QueryClientProvider, ThemeProvider, TooltipProvider, Toaster
+├── <feature>/               # auth, dashboard, transactions, wallets, savings, categories, budgets, reports, settings
+│                            #   *-manager.tsx / *-list.tsx: màn hình chính; *-dialog.tsx: form tạo/sửa
+│                            #   *-inner.tsx: phần nặng (Highcharts, FullCalendar) load bằng next/dynamic
+├── wallets/selected-wallet-context.tsx  # context ví đang chọn (dùng chung toàn app)
+└── amount-input, date-picker, date-range-picker, time-input, icon-picker,
+    category-tree-select, confirm-dialog, app-icon   # component dùng chung
+
+actions/      # Server Actions theo domain (auth, wallets, transactions, categories, budgets, savings, dashboard, settings)
+models/       # Mongoose models: user, wallet, transaction, category, budget, savings-account
+lib/          # mongodb, session, serialize, balance, savings, format, date-range, excel, icons, webauthn, seed-defaults, utils (cn)
+lib/validations/  # Zod schema validate input của Server Actions
+hooks/        # use-debounce
+types/        # index.ts (kiểu *Client, enum), next-auth.d.ts (mở rộng Session)
+```
+
+Pattern frontend:
+- **Page** trong `app/(app)/*/page.tsx` mỏng: là Server Component, chỉ render tiêu đề + component feature (có thể gọi action để lấy dữ liệu ban đầu, vd dashboard).
+- **Component feature** là Client Component (`"use client"`): lấy dữ liệu bằng `useQuery` với `queryFn` gọi Server Action và `throw` khi `!result.success`; sau khi ghi dữ liệu thì `queryClient.invalidateQueries(...)` và báo kết quả bằng `toast` (sonner).
+- **Form** đặt trong `Dialog`/`Sheet` của shadcn, state quản lý bằng `useState` (kèm cờ `pending`), submit gọi trực tiếp Server Action; validate chính nằm ở server bằng Zod. (`react-hook-form` đã cài nhưng hiện chưa dùng.)
+- Thư viện nặng chỉ chạy client (Highcharts, FullCalendar) tách thành `*-inner.tsx` và import qua `next/dynamic` với `ssr: false`.
+- Styling dùng Tailwind + `cn()` (`lib/utils.ts`); responsive mobile-first, breakpoint `md:` để chuyển giữa bottom nav và sidebar.
+- Thêm trang mới: tạo thư mục trong `app/(app)/`, thêm mục vào `NAV_ITEMS` (`components/layout/nav-links.tsx`) và kiểm tra `bottom-nav.tsx`.
