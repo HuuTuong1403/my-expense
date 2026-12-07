@@ -215,7 +215,7 @@ export function TransactionBulkRow({
         onChange={(receipts) => onChange({ receipts })}
         onUploadingChange={(uploading) => onChange({ uploading })}
         footer={
-          row.type === "transfer" || row.receipts.length === 0 ? null : (
+          row.receipts.length === 0 ? null : (
             <ReceiptExtractButton
               receipts={row.receipts}
               disabled={row.uploading}
