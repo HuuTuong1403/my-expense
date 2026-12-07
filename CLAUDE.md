@@ -18,8 +18,9 @@ npm test         # Vitest — unit test cho lib/**/*.test.ts
 npx tsc --noEmit # kiểm tra type nhanh, không build
 npx shadcn@latest add <component>  # thêm component shadcn vào components/ui
 ```
-- Unit test dùng **Vitest** (`vitest.config.ts`, môi trường node), chỉ cho hàm thuần trong `lib/`; đặt file `*.test.ts` cạnh file nguồn. Phần UI / Server Action xác minh bằng `npx tsc --noEmit`, `npm run lint` và chạy thử app.
+- Unit test dùng **Vitest** (`vitest.config.mts`, môi trường node), chỉ cho hàm thuần trong `lib/`; đặt file `*.test.ts` cạnh file nguồn. Phần UI / Server Action xác minh bằng `npx tsc --noEmit`, `npm run lint` và chạy thử app.
 - `.npmrc` có `legacy-peer-deps=true` → peer dependency không tự cài (vd `vite` cho Vitest phải cài riêng).
+- Luôn chạy test bằng `npm test` (đi qua `scripts/vitest.mjs`), không gọi `npx vitest` trực tiếp: trên Windows, cwd `d:` chữ thường làm Vitest nạp 2 bản và mọi test báo "failed to find the current suite".
 - Biến môi trường (file `.env.local`): `MONGODB_URI` (bắt buộc), `AUTH_SECRET` (NextAuth), `AUTH_URL` (mặc định `http://localhost:3000`, dùng cho link reset mật khẩu và origin WebAuthn).
 
 ### Công nghệ
