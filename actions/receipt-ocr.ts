@@ -5,7 +5,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import mongoose from "mongoose";
 import { isOwnedReceipt, receiptUrlFor } from "@/lib/cloudinary";
 import { toVnDateKey } from "@/lib/date-range";
-import { isDuplicateKeyError } from "@/lib/mongo-errors";
+import { isDuplicateKeyError, upsertWithDuplicateRetry } from "@/lib/mongo-errors";
 import { receiptDisplayUrl } from "@/lib/receipt-image";
 import {
   OCR_DAILY_LIMIT,
@@ -51,10 +51,12 @@ export async function extractReceiptsAction(
     day: toVnDateKey(new Date()),
   };
   try {
-    await ReceiptOcrUsage.findOneAndUpdate(
-      { ...usageKey, count: { $lt: OCR_DAILY_LIMIT } },
-      { $inc: { count: 1 } },
-      { upsert: true, new: true },
+    await upsertWithDuplicateRetry(() =>
+      ReceiptOcrUsage.findOneAndUpdate(
+        { ...usageKey, count: { $lt: OCR_DAILY_LIMIT } },
+        { $inc: { count: 1 } },
+        { upsert: true, new: true },
+      ),
     );
   } catch (error) {
     if (isDuplicateKeyError(error)) {

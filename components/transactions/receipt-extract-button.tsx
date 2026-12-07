@@ -99,7 +99,7 @@ export function ReceiptExtractButton({
         {loading ? "Đang đọc..." : "Đọc hoá đơn"}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg" data-receipt-ocr-dialog="">
           <DialogHeader>
             <DialogTitle>Kết quả đọc hoá đơn</DialogTitle>
             <DialogDescription>

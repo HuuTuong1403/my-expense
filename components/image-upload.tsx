@@ -42,10 +42,13 @@ export interface ImageUploadProps {
   footer?: ReactNode;
 }
 
-function isInsideDialog(target: EventTarget | null) {
+// Only the receipt-reading result dialog (opened from the footer) keeps the
+// popover open; other dialogs, like the transaction dialog around the bulk
+// table, must still dismiss it.
+function isInsideReceiptDialog(target: EventTarget | null) {
   return (
     target instanceof Element &&
-    Boolean(target.closest("[data-slot=dialog-content], [data-slot=dialog-overlay]"))
+    Boolean(target.closest("[data-receipt-ocr-dialog]"))
   );
 }
 
@@ -422,12 +425,12 @@ export function ImageUpload({
             // A dialog opened from the footer (e.g. receipt reading) must not
             // close the popover, which would unmount that dialog.
             onFocusOutside={(event) => {
-              if (isInsideDialog(event.target)) {
+              if (isInsideReceiptDialog(event.target)) {
                 event.preventDefault();
               }
             }}
             onInteractOutside={(event) => {
-              if (isInsideDialog(event.target)) {
+              if (isInsideReceiptDialog(event.target)) {
                 event.preventDefault();
               }
             }}
