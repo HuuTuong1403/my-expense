@@ -53,20 +53,6 @@ export function receiptDownloadUrl(url: string): string {
   return withTransform(url, DOWNLOAD_TRANSFORM);
 }
 
-export function pickImageFromClipboard(
-  data: { files: ArrayLike<File> } | null,
-): File | null {
-  if (!data) {
-    return null;
-  }
-  for (const file of Array.from(data.files)) {
-    if (file.type.startsWith("image/")) {
-      return file;
-    }
-  }
-  return null;
-}
-
 export function pickImagesFromClipboard(
   data: { files: ArrayLike<File> } | null,
 ): File[] {

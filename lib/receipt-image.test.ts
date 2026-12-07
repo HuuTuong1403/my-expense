@@ -3,7 +3,6 @@ import {
   appendReceipt,
   clampZoom,
   overflowMessage,
-  pickImageFromClipboard,
   pickImagesFromClipboard,
   receiptDisplayUrl,
   receiptDownloadUrl,
@@ -51,22 +50,6 @@ describe("receiptThumbUrl", () => {
     expect(receiptThumbUrl("https://example.com/x.jpg")).toBe(
       "https://example.com/x.jpg",
     );
-  });
-});
-
-describe("pickImageFromClipboard", () => {
-  it("returns null for null clipboard data", () => {
-    expect(pickImageFromClipboard(null)).toBeNull();
-  });
-
-  it("returns null when there are no files (plain text paste)", () => {
-    expect(pickImageFromClipboard({ files: [] })).toBeNull();
-  });
-
-  it("picks the first image file, skipping non-images", () => {
-    const text = new File([""], "a.txt", { type: "text/plain" });
-    const img = new File([""], "shot.png", { type: "image/png" });
-    expect(pickImageFromClipboard({ files: [text, img] })).toBe(img);
   });
 });
 

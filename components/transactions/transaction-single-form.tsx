@@ -253,8 +253,8 @@ export function TransactionSingleForm({
         </Field>
         <Field label="Hóa đơn">
           <ImageUpload
-            value={receipts[0] ?? null}
-            onChange={(receipt) => setReceipts(receipt ? [receipt] : [])}
+            value={receipts}
+            onChange={setReceipts}
             onUploadingChange={setUploading}
           />
         </Field>

@@ -183,8 +183,8 @@ export function TransactionBulkRow({
       <ImageUpload
         size="compact"
         pasteScope="container"
-        value={row.receipts[0] ?? null}
-        onChange={(receipt) => onChange({ receipts: receipt ? [receipt] : [] })}
+        value={row.receipts}
+        onChange={(receipts) => onChange({ receipts })}
         onUploadingChange={(uploading) => onChange({ uploading })}
       />
       <Button
