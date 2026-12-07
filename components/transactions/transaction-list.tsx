@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AppIcon } from "@/components/app-icon";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { ReceiptViewer } from "@/components/receipt-viewer";
 import { TransactionDialog } from "@/components/transactions/transaction-dialog";
 import { TransactionBulkEditDialog } from "@/components/transactions/transaction-bulk-edit-dialog";
 import {
@@ -31,6 +32,7 @@ import { useDebounce } from "@/hooks/use-debounce";
 import { formatTime, formatVnd, formatWeekdayDate, TRANSACTION_TYPE_LABEL } from "@/lib/format";
 import { toVnDateKey } from "@/lib/date-range";
 import { cn } from "@/lib/utils";
+import type { ReceiptImage } from "@/lib/receipt-image";
 import type { TransactionClient } from "@/types";
 
 const DEFAULT_FILTER: TransactionFilterState = {
@@ -79,6 +81,10 @@ export function TransactionList() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [viewer, setViewer] = useState<{ images: ReceiptImage[]; open: boolean }>({
+    images: [],
+    open: false,
+  });
   const sentinel = useRef<HTMLDivElement>(null);
 
   const debouncedKeyword = useDebounce(filters.keyword, 300);
@@ -391,20 +397,25 @@ export function TransactionList() {
                                   role="link"
                                   tabIndex={0}
                                   title="Xem ảnh hoá đơn"
-                                  className="shrink-0 text-muted-foreground hover:text-foreground"
+                                  className="inline-flex shrink-0 items-center gap-0.5 text-muted-foreground hover:text-foreground"
                                   onClick={(event) => {
                                     event.stopPropagation();
-                                    window.open(item.receipts[0]?.url ?? "", "_blank", "noopener");
+                                    setViewer({ images: item.receipts, open: true });
                                   }}
                                   onKeyDown={(event) => {
                                     if (event.key === "Enter") {
                                       event.stopPropagation();
                                       event.preventDefault();
-                                      window.open(item.receipts[0]?.url ?? "", "_blank", "noopener");
+                                      setViewer({ images: item.receipts, open: true });
                                     }
                                   }}
                                 >
                                   <Paperclip className="size-3.5" />
+                                  {item.receipts.length > 1 ? (
+                                    <span className="text-[11px] tabular-nums">
+                                      {item.receipts.length}
+                                    </span>
+                                  ) : null}
                                 </span>
                               ) : null}
                             </p>
@@ -494,6 +505,11 @@ export function TransactionList() {
         confirmLabel="Xóa"
         destructive
         onConfirm={() => deleteMutation.mutate(selected)}
+      />
+      <ReceiptViewer
+        images={viewer.images}
+        open={viewer.open}
+        onOpenChange={(open) => setViewer((current) => ({ ...current, open }))}
       />
     </div>
   );

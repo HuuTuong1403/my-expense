@@ -9,6 +9,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { ReceiptViewer } from "@/components/receipt-viewer";
 import { getReceiptUploadSignatureAction } from "@/actions/transactions";
 import {
   RECEIPT_MAX_COUNT,
@@ -113,6 +114,10 @@ export function ImageUpload({
   const [pending, setPending] = useState<PendingUpload[]>([]);
   const [dragging, setDragging] = useState(false);
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const [preview, setPreview] = useState<{ index: number; open: boolean }>({
+    index: 0,
+    open: false,
+  });
   const compact = size === "compact";
   const uploading = pending.length > 0;
   const total = value.length + pending.length;
@@ -281,10 +286,9 @@ export function ImageUpload({
             key={image.publicId}
             className="relative size-20 shrink-0 overflow-hidden rounded-md border"
           >
-            <a
-              href={image.url}
-              target="_blank"
-              rel="noreferrer"
+            <button
+              type="button"
+              onClick={() => setPreview({ index, open: true })}
               className="block size-full"
               aria-label={`Xem ảnh ${index + 1}`}
             >
@@ -294,7 +298,7 @@ export function ImageUpload({
                 alt={`Ảnh hoá đơn ${index + 1}`}
                 className="size-full object-cover"
               />
-            </a>
+            </button>
             <button
               type="button"
               onClick={() => onChange(removeReceipt(value, image.publicId))}
@@ -339,11 +343,21 @@ export function ImageUpload({
     </div>
   );
 
+  const viewer = (
+    <ReceiptViewer
+      images={value}
+      open={preview.open && value.length > 0}
+      initialIndex={preview.index}
+      onOpenChange={(open) => setPreview((current) => ({ ...current, open }))}
+    />
+  );
+
   if (!compact) {
     return (
       <div ref={rootRef}>
         {fileInput}
         {gallery}
+        {viewer}
       </div>
     );
   }
@@ -352,6 +366,7 @@ export function ImageUpload({
   return (
     <div ref={rootRef}>
       {fileInput}
+      {viewer}
       {first || uploading ? (
         <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
           <PopoverTrigger asChild>
