@@ -1,20 +1,41 @@
 "use client";
 
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FinanceCharts } from "@/components/reports/finance-charts";
 import { formatDateTime, formatVnd } from "@/lib/format";
 import { AppIcon } from "@/components/app-icon";
+import { useSelectedWallet } from "@/components/wallets/selected-wallet-context";
+import { getDashboardSummary } from "@/actions/dashboard";
 import type { DashboardSummary } from "@/types";
 
 interface DashboardViewProps {
   data: DashboardSummary;
 }
 
-export function DashboardView({ data }: DashboardViewProps) {
+export function DashboardView({ data: initialData }: DashboardViewProps) {
+  // The server renders "all wallets"; the selected wallet lives in the browser,
+  // so the client refetches once it is known and whenever it changes.
+  const { selectedWalletId } = useSelectedWallet();
+  const query = useQuery({
+    queryKey: ["dashboard", selectedWalletId],
+    queryFn: () => getDashboardSummary(selectedWalletId),
+    initialData: selectedWalletId === "" ? initialData : undefined,
+    placeholderData: keepPreviousData,
+  });
+  const data = query.data ?? initialData;
+  const wallet = selectedWalletId
+    ? data.wallets.find((item) => item.id === selectedWalletId)
+    : undefined;
+
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat title="Tài sản khả dụng" value={formatVnd(data.totalAvailable)} />
+        {wallet ? (
+          <Stat title={`Số dư ${wallet.name}`} value={formatVnd(wallet.currentBalance)} />
+        ) : (
+          <Stat title="Tài sản khả dụng" value={formatVnd(data.totalAvailable)} />
+        )}
         <Stat title="Thu tháng này" value={formatVnd(data.monthIncome)} />
         <Stat title="Chi tháng này" value={formatVnd(data.monthExpense)} />
         <Stat title="Dòng tiền ròng" value={formatVnd(data.netCashFlow)} />

@@ -8,16 +8,22 @@ import { Transaction } from "@/models/transaction";
 import { Category } from "@/models/category";
 import { hydrateTransactions } from "@/lib/transaction-query";
 import { currentYearMonth, getPeriodRange } from "@/lib/date-range";
+import { walletInOutMatch, walletMatch } from "@/lib/wallet-filter";
 import type { DashboardSummary, PeriodFilter } from "@/types";
 
-export async function getDashboardSummary(): Promise<DashboardSummary> {
+/** walletId "" (or anything not a string) = all wallets. */
+export async function getDashboardSummary(
+  walletId?: unknown,
+): Promise<DashboardSummary> {
   const userId = await requireUserId();
+  const wallet = typeof walletId === "string" ? walletId : "";
+  const byWallet = walletMatch(wallet);
   const { wallets, totalAvailable, creditDebt } = await getWalletTotals();
   const range = getPeriodRange("this-month");
   const uid = new mongoose.Types.ObjectId(userId);
 
   const [recent, incomeAgg, expenseAgg, monthly] = await Promise.all([
-    Transaction.find({ userId })
+    Transaction.find({ userId, ...walletInOutMatch(wallet) })
       .sort({ occurredAt: -1, _id: -1 })
       .limit(8)
       .lean(),
@@ -26,6 +32,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
         $match: {
           userId: uid,
           type: "income",
+          ...byWallet,
           occurredAt: { $gte: range.from, $lte: range.to },
         },
       },
@@ -36,6 +43,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
         $match: {
           userId: uid,
           type: "expense",
+          ...byWallet,
           occurredAt: { $gte: range.from, $lte: range.to },
         },
       },
@@ -46,6 +54,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
         $match: {
           userId: uid,
           type: { $in: ["income", "expense"] },
+          ...byWallet,
           occurredAt: {
             $gte: getPeriodRange("this-year").from,
             $lte: getPeriodRange("this-year").to,
@@ -115,8 +124,10 @@ export async function getReportData(
   period: PeriodFilter,
   from?: string,
   to?: string,
+  walletId?: unknown,
 ) {
   const userId = await requireUserId();
+  const byWallet = walletMatch(typeof walletId === "string" ? walletId : "");
   const uid = new mongoose.Types.ObjectId(userId);
   const range = getPeriodRange(period, from, to);
   const dateFilter =
@@ -131,11 +142,11 @@ export async function getReportData(
 
   const [incomeAgg, expenseAgg, series] = await Promise.all([
     Transaction.aggregate([
-      { $match: { userId: uid, type: "income", ...dateFilter } },
+      { $match: { userId: uid, type: "income", ...byWallet, ...dateFilter } },
       { $group: { _id: "$categoryId", total: { $sum: "$amount" } } },
     ]),
     Transaction.aggregate([
-      { $match: { userId: uid, type: "expense", ...dateFilter } },
+      { $match: { userId: uid, type: "expense", ...byWallet, ...dateFilter } },
       { $group: { _id: "$categoryId", total: { $sum: "$amount" } } },
     ]),
     Transaction.aggregate([
@@ -143,6 +154,7 @@ export async function getReportData(
         $match: {
           userId: uid,
           type: { $in: ["income", "expense"] },
+          ...byWallet,
           ...dateFilter,
         },
       },

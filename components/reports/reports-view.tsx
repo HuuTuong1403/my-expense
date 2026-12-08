@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { DateRangePicker } from "@/components/date-range-picker";
 import { FinanceCharts } from "@/components/reports/finance-charts";
+import { useSelectedWallet } from "@/components/wallets/selected-wallet-context";
 import { getReportData } from "@/actions/dashboard";
 import { PERIOD_LABEL, formatVnd } from "@/lib/format";
 import type { PeriodFilter } from "@/types";
@@ -23,16 +24,18 @@ export function ReportsView() {
   const [from, setFrom] = useState<string | undefined>();
   const [to, setTo] = useState<string | undefined>();
   const [mode, setMode] = useState<"bar" | "line">("bar");
+  const { selectedWalletId } = useSelectedWallet();
 
   const query = useQuery({
-    queryKey: ["reports", period, from, to],
-    queryFn: () => getReportData(period, from, to),
+    queryKey: ["reports", period, from, to, selectedWalletId],
+    queryFn: () => getReportData(period, from, to, selectedWalletId),
   });
 
   const data = query.data;
   const exportParams = new URLSearchParams({ period, format: "xlsx" });
   if (from) exportParams.set("from", from);
   if (to) exportParams.set("to", to);
+  if (selectedWalletId) exportParams.set("walletId", selectedWalletId);
 
   return (
     <div className="space-y-4">
