@@ -141,10 +141,16 @@
   --fc-button-hover-border-color: var(--border);
   --fc-button-active-bg-color: var(--primary);
   --fc-button-active-border-color: var(--primary);
-  --fc-button-active-text-color: var(--primary-foreground);
   --fc-event-bg-color: transparent;
   --fc-event-border-color: transparent;
   font-size: 0.875rem;
+}
+
+/* FullCalendar keeps --fc-button-text-color on the active button; it has no
+   active text variable, so dark text would sit on the dark active background. */
+.transaction-calendar .fc .fc-button-primary:not(:disabled).fc-button-active,
+.transaction-calendar .fc .fc-button-primary:not(:disabled):active {
+  color: var(--primary-foreground);
 }
 
 .transaction-calendar .fc-toolbar-title {
