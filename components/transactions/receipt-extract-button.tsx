@@ -30,7 +30,7 @@ export interface ReceiptFill {
   occurredAt: string | null;
   note: string;
   count: number;
-  /** "Chuyển tiền" category when every ticked item is a transfer. */
+  /** "Chuyển tiền" / "Hóa đơn" when every ticked item is that kind of transfer. */
   categoryId: string | null;
 }
 
@@ -101,7 +101,7 @@ export function useReceiptExtraction(
         return;
       }
       const data = response.data;
-      if (data.transferCategoryId) {
+      if (data.categoryIds) {
         // The category may have just been created for this user.
         void queryClient.invalidateQueries({ queryKey: ["categories"] });
       }
@@ -173,16 +173,18 @@ export function useReceiptExtraction(
                     </div>
                     <div className="min-w-0 flex-1 text-sm">
                       <div className="flex min-w-0 items-center gap-1.5">
-                        {receipt.kind === "transfer" ? (
+                        {receipt.kind !== "receipt" ? (
                           <Badge variant="secondary" className="shrink-0">
-                            Chuyển khoản
+                            {receipt.kind === "utility"
+                              ? "Thanh toán hoá đơn"
+                              : "Chuyển khoản"}
                           </Badge>
                         ) : null}
                         <p className="truncate font-medium">
                           {receipt.merchant ??
-                            (receipt.kind === "transfer"
-                              ? "Không rõ người nhận"
-                              : "Không rõ cửa hàng")}
+                            (receipt.kind === "receipt"
+                              ? "Không rõ cửa hàng"
+                              : "Không rõ người nhận")}
                         </p>
                       </div>
                       {receipt.occurredAt ? (
@@ -222,13 +224,14 @@ export function useReceiptExtraction(
                   if (!fill) {
                     return;
                   }
-                  const { isTransfer, ...values } = fill;
+                  const { kind, ...values } = fill;
                   onApply({
                     ...values,
                     count: selected.length,
-                    categoryId: isTransfer
-                      ? (result?.transferCategoryId ?? null)
-                      : null,
+                    categoryId:
+                      kind && kind !== "receipt"
+                        ? (result?.categoryIds?.[kind] ?? null)
+                        : null,
                   });
                   setOpen(false);
                 }}

@@ -4,7 +4,7 @@ import {
   combineSelected,
   extractReceiptsInputSchema,
   formatImageList,
-  findTransferCategory,
+  findCategoryByName,
   normalizeExtraction,
   vnLocalToIso,
   type ExtractedReceipt,
@@ -41,20 +41,28 @@ describe("buildOcrPrompt", () => {
     expect(prompt).toContain('"transfer"');
     expect(prompt).toContain("người nhận");
   });
+
+  it("tells utility bill payments apart from transfers to people", () => {
+    const prompt = buildOcrPrompt(1);
+    expect(prompt).toContain('"utility"');
+    for (const service of ["điện", "nước", "internet", "điện thoại", "truyền hình"]) {
+      expect(prompt).toContain(service);
+    }
+  });
 });
 
 describe("normalizeExtraction", () => {
   const item = (
     imageIndexes: number[],
     extra: Partial<{
-      kind: "receipt" | "transfer";
+      kind: "receipt" | "utility" | "transfer";
       total: number | null;
       date: string | null;
       merchant: string | null;
     }> = {},
   ) => ({
     imageIndexes,
-    kind: "receipt" as "receipt" | "transfer",
+    kind: "receipt" as "receipt" | "utility" | "transfer",
     total: 1000,
     date: null,
     merchant: null,
@@ -134,12 +142,13 @@ describe("normalizeExtraction", () => {
 
   it("keeps whether each item is a receipt or a transfer", () => {
     const result = normalizeExtraction(
-      { receipts: [item([1], { kind: "transfer" }), item([2])] },
-      2,
+      { receipts: [item([1], { kind: "transfer" }), item([2]), item([3], { kind: "utility" })] },
+      3,
     );
     expect(result.receipts.map((receipt) => receipt.kind)).toEqual([
       "transfer",
       "receipt",
+      "utility",
     ]);
   });
 });
@@ -150,20 +159,37 @@ describe("combineSelected", () => {
     { imageIndexes: [1], kind: "transfer", total: 50000, occurredAt: "Y", merchant: "B" },
     { imageIndexes: [3], kind: "receipt", total: null, occurredAt: null, merchant: "A" },
     { imageIndexes: [4], kind: "transfer", total: 20000, occurredAt: null, merchant: "C" },
+    { imageIndexes: [5], kind: "utility", total: 30000, occurredAt: null, merchant: "EVN" },
+    { imageIndexes: [6], kind: "utility", total: 40000, occurredAt: null, merchant: "SAWACO" },
+    { imageIndexes: [7], kind: "transfer", total: 10000, occurredAt: null, merchant: null },
   ];
 
   it("sums totals, takes the date of the earliest image and joins unique merchants", () => {
-    expect(combineSelected(receipts, [0, 1, 2])).toEqual({
-      amount: 150000,
-      occurredAt: "Y",
-      note: "B, A",
-      isTransfer: false,
+    expect(combineSelected(receipts, [0, 2, 4])).toEqual({
+      amount: 130000,
+      occurredAt: "X",
+      note: "A, EVN",
+      kind: null,
     });
   });
 
-  it("marks the fill as a transfer only when every ticked item is one", () => {
-    expect(combineSelected(receipts, [1, 3]).isTransfer).toBe(true);
-    expect(combineSelected(receipts, [0, 1]).isTransfer).toBe(false);
+  it("gives the shared kind only when every ticked item has it", () => {
+    expect(combineSelected(receipts, [1, 3]).kind).toBe("transfer");
+    expect(combineSelected(receipts, [4, 5]).kind).toBe("utility");
+    expect(combineSelected(receipts, [0, 2]).kind).toBe("receipt");
+    expect(combineSelected(receipts, [0, 1]).kind).toBeNull();
+    expect(combineSelected(receipts, [1, 4]).kind).toBeNull();
+  });
+
+  it("writes transfers to people as one 'Chuyển tiền đến' note", () => {
+    expect(combineSelected(receipts, [1, 3]).note).toBe("Chuyển tiền đến B, C");
+    expect(combineSelected(receipts, [0, 1, 4]).note).toBe(
+      "A, EVN, Chuyển tiền đến B",
+    );
+  });
+
+  it("leaves the note empty for a transfer whose recipient is unreadable", () => {
+    expect(combineSelected(receipts, [6]).note).toBe("");
   });
 
   it("returns an empty fill when nothing is selected", () => {
@@ -171,7 +197,7 @@ describe("combineSelected", () => {
       amount: 0,
       occurredAt: null,
       note: "",
-      isTransfer: false,
+      kind: null,
     });
   });
 });
@@ -225,24 +251,29 @@ describe("undoFill", () => {
   });
 });
 
-describe("findTransferCategory", () => {
-  it("finds the expense category named Chuyển tiền, ignoring case and spaces", () => {
+describe("findCategoryByName", () => {
+  it("finds the expense category by name, ignoring case and spaces", () => {
     const categories = [
       { id: "a", name: "Chuyển tiền", kind: "income" },
       { id: "b", name: "Ăn uống", kind: "expense" },
       { id: "c", name: "  chuyển TIỀN ", kind: "expense" },
     ];
-    expect(findTransferCategory(categories)?.id).toBe("c");
+    expect(findCategoryByName(categories, "Chuyển tiền")?.id).toBe("c");
   });
 
-  it("matches names written with decomposed Vietnamese characters", () => {
+  it("matches decomposed characters and either tone mark placement", () => {
     const decomposed = "Chuyển tiền".normalize("NFD");
     expect(
-      findTransferCategory([{ id: "x", name: decomposed, kind: "expense" }])?.id,
+      findCategoryByName([{ id: "x", name: decomposed, kind: "expense" }], "Chuyển tiền")?.id,
     ).toBe("x");
+    expect(
+      findCategoryByName([{ id: "y", name: "Hoá đơn", kind: "expense" }], "Hóa đơn")?.id,
+    ).toBe("y");
   });
 
   it("returns undefined when there is no such category", () => {
-    expect(findTransferCategory([{ id: "b", name: "Ăn uống", kind: "expense" }])).toBeUndefined();
+    expect(
+      findCategoryByName([{ id: "b", name: "Ăn uống", kind: "expense" }], "Chuyển tiền"),
+    ).toBeUndefined();
   });
 });

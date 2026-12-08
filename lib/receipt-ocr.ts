@@ -13,14 +13,35 @@ export const TRANSFER_CATEGORY = {
   color: "#0ea5e9",
 } as const;
 
-export type ReceiptKind = "receipt" | "transfer";
+export const BILL_CATEGORY = {
+  name: "Hóa đơn",
+  icon: "MdReceipt",
+  color: "#a855f7",
+} as const;
+
+/**
+ * receipt: purchase receipt; utility: transfer paying a utility bill
+ * (electricity, water, internet, phone, TV); transfer: money sent to a person.
+ */
+export type ReceiptKind = "receipt" | "utility" | "transfer";
+
+export type CategorizedKind = Exclude<ReceiptKind, "receipt">;
+
+/** Expense category each transfer kind is filed under. */
+export const KIND_CATEGORY: Record<
+  CategorizedKind,
+  { name: string; icon: string; color: string }
+> = {
+  utility: BILL_CATEGORY,
+  transfer: TRANSFER_CATEGORY,
+};
 
 /** Structured output requested from Claude. */
 export const OcrOutputSchema = z.object({
   receipts: z.array(
     z.object({
       imageIndexes: z.array(z.number().int()),
-      kind: z.enum(["receipt", "transfer"]),
+      kind: z.enum(["receipt", "utility", "transfer"]),
       total: z.number().nullable(),
       date: z.string().nullable(),
       merchant: z.string().nullable(),
@@ -49,8 +70,8 @@ export interface ExtractedReceipt {
 export interface ExtractionResult {
   receipts: ExtractedReceipt[];
   unmatchedImages: number[];
-  /** Expense category for transfers; set only when a transfer was read. */
-  transferCategoryId?: string | null;
+  /** Expense category per transfer kind that was read (null if unavailable). */
+  categoryIds?: Partial<Record<CategorizedKind, string | null>>;
 }
 
 const LOCAL_DATE = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?$/;
@@ -85,7 +106,7 @@ export function buildOcrPrompt(imageCount: number): string {
     "Đây là ảnh hoá đơn / biên lai mua hàng, hoặc ảnh chụp màn hình giao dịch chuyển khoản (app ngân hàng, ví điện tử) ở Việt Nam, đơn vị tiền là VND; dấu chấm (.) là dấu phân cách hàng nghìn.",
     "Với mỗi hoá đơn hoặc giao dịch chuyển khoản, trả về:",
     "- imageIndexes: số thứ tự các ảnh thuộc mục đó. Nhiều ảnh chụp cùng một hoá đơn (ví dụ hoá đơn dài chụp thành 2 ảnh) phải gộp vào một mục.",
-    '- kind: "transfer" nếu là giao dịch chuyển khoản / chuyển tiền, "receipt" nếu là hoá đơn mua hàng.',
+    '- kind: "receipt" nếu là hoá đơn mua hàng; "utility" nếu là chuyển khoản / thanh toán hoá đơn dịch vụ (điện, nước, internet, điện thoại, truyền hình); "transfer" nếu là chuyển khoản / chuyển tiền cho người khác.',
     "- total: với hoá đơn là số tiền khách phải trả cuối cùng (sau giảm giá, đã gồm VAT/phí); với chuyển khoản là số tiền chuyển. Số nguyên VND.",
     '- date: ngày giờ in trên hoá đơn hoặc thời gian giao dịch, dạng "YYYY-MM-DD HH:mm".',
     "- merchant: tên cửa hàng; với chuyển khoản là tên người nhận.",
@@ -127,7 +148,7 @@ export function normalizeExtraction(
     imageIndexes.forEach((index) => claimed.add(index));
     receipts.push({
       imageIndexes,
-      kind: item.kind === "transfer" ? "transfer" : "receipt",
+      kind: item.kind === "transfer" || item.kind === "utility" ? item.kind : "receipt",
       total: normalizeTotal(item.total),
       occurredAt: item.date ? vnLocalToIso(item.date) : null,
       merchant: normalizeMerchant(item.merchant),
@@ -142,11 +163,29 @@ export function normalizeExtraction(
   return { receipts, unmatchedImages };
 }
 
+export interface CombinedFill {
+  amount: number;
+  occurredAt: string | null;
+  note: string;
+  /** Kind shared by every ticked item; null when mixed or nothing ticked. */
+  kind: ReceiptKind | null;
+}
+
+function uniqueNames(items: ExtractedReceipt[]): string[] {
+  return [
+    ...new Set(
+      items
+        .map((receipt) => receipt.merchant)
+        .filter((merchant): merchant is string => Boolean(merchant)),
+    ),
+  ];
+}
+
 /** Fill for the transaction form from the ticked receipts (indexes into `receipts`). */
 export function combineSelected(
   receipts: ExtractedReceipt[],
   selected: number[],
-): { amount: number; occurredAt: string | null; note: string; isTransfer: boolean } {
+): CombinedFill {
   const chosen = selected
     .map((index) => receipts[index])
     .filter((receipt): receipt is ExtractedReceipt => Boolean(receipt))
@@ -156,27 +195,34 @@ export function combineSelected(
   const amount = chosen.reduce((sum, receipt) => sum + (receipt.total ?? 0), 0);
   const occurredAt =
     chosen.find((receipt) => receipt.occurredAt)?.occurredAt ?? null;
-  const merchants = [
-    ...new Set(
-      chosen
-        .map((receipt) => receipt.merchant)
-        .filter((merchant): merchant is string => Boolean(merchant)),
-    ),
-  ];
-  const isTransfer =
-    chosen.length > 0 && chosen.every((receipt) => receipt.kind === "transfer");
-  return { amount, occurredAt, note: merchants.join(", "), isTransfer };
+  // Recipients of transfers go last, in one "Chuyển tiền đến …" phrase.
+  const names = uniqueNames(chosen.filter((receipt) => receipt.kind !== "transfer"));
+  const recipients = uniqueNames(chosen.filter((receipt) => receipt.kind === "transfer"));
+  const parts =
+    recipients.length > 0
+      ? [...names, `Chuyển tiền đến ${recipients.join(", ")}`]
+      : names;
+  const kinds = new Set(chosen.map((receipt) => receipt.kind));
+  const kind = kinds.size === 1 ? chosen[0].kind : null;
+  return { amount, occurredAt, note: parts.join(", "), kind };
 }
 
+/** Lowercase, no diacritics: "Hoá đơn" and "Hóa đơn" compare equal. */
 function categoryNameKey(name: string): string {
-  return name.normalize("NFC").trim().toLocaleLowerCase("vi");
+  return name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/đ/gi, "d")
+    .trim()
+    .toLowerCase();
 }
 
-/** The user's expense category for transfers, matched by name. */
-export function findTransferCategory<T extends { name: string; kind: string }>(
+/** The user's expense category with this name. */
+export function findCategoryByName<T extends { name: string; kind: string }>(
   categories: T[],
+  name: string,
 ): T | undefined {
-  const target = categoryNameKey(TRANSFER_CATEGORY.name);
+  const target = categoryNameKey(name);
   return categories.find(
     (item) => item.kind === "expense" && categoryNameKey(item.name) === target,
   );

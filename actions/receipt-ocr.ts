@@ -9,14 +9,16 @@ import { isDuplicateKeyError, upsertWithDuplicateRetry } from "@/lib/mongo-error
 import { receiptDisplayUrl } from "@/lib/receipt-image";
 import {
   OCR_DAILY_LIMIT,
+  KIND_CATEGORY,
   OCR_MODEL,
   OcrOutputSchema,
   buildOcrPrompt,
   extractReceiptsInputSchema,
   normalizeExtraction,
+  type CategorizedKind,
   type ExtractionResult,
 } from "@/lib/receipt-ocr";
-import { ensureTransferCategory } from "@/lib/seed-defaults";
+import { ensureExpenseCategory } from "@/lib/seed-defaults";
 import { fail, ok, requireUserId } from "@/lib/session";
 import { ReceiptOcrUsage } from "@/models/receipt-ocr-usage";
 import type { ActionResult } from "@/types";
@@ -86,13 +88,27 @@ export async function extractReceiptsAction(
       return fail("Không đọc được hoá đơn");
     }
     const result = normalizeExtraction(response.parsed_output, urls.length);
-    if (result.receipts.some((receipt) => receipt.kind === "transfer")) {
+    const kinds = [
+      ...new Set(
+        result.receipts
+          .map((receipt) => receipt.kind)
+          .filter((kind): kind is CategorizedKind => kind !== "receipt"),
+      ),
+    ];
+    if (kinds.length > 0) {
       // The read already succeeded: without the category the form keeps its hint.
-      result.transferCategoryId = await ensureTransferCategory(userId).catch(
-        (categoryError: unknown) => {
-          console.error("Transfer category lookup failed", categoryError);
-          return null;
-        },
+      const ids = await Promise.all(
+        kinds.map((kind) =>
+          ensureExpenseCategory(userId, KIND_CATEGORY[kind]).catch(
+            (categoryError: unknown) => {
+              console.error("Transfer category lookup failed", categoryError);
+              return null;
+            },
+          ),
+        ),
+      );
+      result.categoryIds = Object.fromEntries(
+        kinds.map((kind, index) => [kind, ids[index]]),
       );
     }
     return ok(result);
