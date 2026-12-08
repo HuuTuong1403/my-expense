@@ -6,6 +6,11 @@ import { buildListFilter, hydrateTransactions } from "@/lib/transaction-query";
 import { buildCsv, buildExportBuffer } from "@/lib/excel";
 import type { PeriodFilter } from "@/types";
 
+function amountParam(value: string | null): number | undefined {
+  const amount = Number(value);
+  return value && Number.isFinite(amount) && amount >= 0 ? amount : undefined;
+}
+
 export async function GET(request: NextRequest) {
   const session = await auth();
   if (!session?.user?.id) {
@@ -25,6 +30,8 @@ export async function GET(request: NextRequest) {
     categoryIds: (searchParams.get("categoryIds") ?? "")
       .split(",")
       .filter(Boolean),
+    minAmount: amountParam(searchParams.get("minAmount")),
+    maxAmount: amountParam(searchParams.get("maxAmount")),
   });
 
   const rows = await Transaction.find(filter).sort({ occurredAt: -1 }).lean();

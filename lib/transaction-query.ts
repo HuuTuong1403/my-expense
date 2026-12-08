@@ -3,6 +3,7 @@ import { Category } from "@/models/category";
 import { Wallet } from "@/models/wallet";
 import { serializeDoc } from "@/lib/serialize";
 import { getPeriodRange } from "@/lib/date-range";
+import { amountRangeCondition } from "@/lib/amount-range";
 import type { PeriodFilter, TransactionClient } from "@/types";
 
 export function escapeRegex(value: string): string {
@@ -18,6 +19,8 @@ export async function buildListFilter(
     keyword?: string;
     walletId?: string;
     categoryIds?: string[];
+    minAmount?: number;
+    maxAmount?: number;
   },
 ) {
   const filter: Record<string, unknown> = { userId };
@@ -30,6 +33,10 @@ export async function buildListFilter(
   }
   if (input.keyword?.trim()) {
     filter.note = { $regex: escapeRegex(input.keyword.trim()), $options: "i" };
+  }
+  const amount = amountRangeCondition(input.minAmount, input.maxAmount);
+  if (amount) {
+    filter.amount = amount;
   }
   if (input.walletId) {
     filter.$or = [

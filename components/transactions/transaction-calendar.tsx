@@ -7,6 +7,8 @@ interface TransactionCalendarProps {
   keyword: string;
   walletId: string;
   categoryIds: string[];
+  minAmount?: number;
+  maxAmount?: number;
   onSelectDay: (date: string) => void;
 }
 

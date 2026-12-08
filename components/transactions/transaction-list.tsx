@@ -88,13 +88,18 @@ export function TransactionList() {
   const sentinel = useRef<HTMLDivElement>(null);
 
   const debouncedKeyword = useDebounce(filters.keyword, 300);
+  // Amounts update on every keystroke; wait for the user to stop typing.
+  const debouncedMin = useDebounce(filters.minAmount, 400);
+  const debouncedMax = useDebounce(filters.maxAmount, 400);
   const queryFilters = useMemo(
     () => ({
       ...filters,
       keyword: debouncedKeyword,
+      minAmount: debouncedMin,
+      maxAmount: debouncedMax,
       walletId: selectedWalletId,
     }),
-    [filters, debouncedKeyword, selectedWalletId],
+    [filters, debouncedKeyword, debouncedMin, debouncedMax, selectedWalletId],
   );
 
   const categoriesQuery = useQuery({ queryKey: ["categories"], queryFn: listCategories });
@@ -197,6 +202,12 @@ export function TransactionList() {
     });
     if (queryFilters.categoryIds.length > 0) {
       params.set("categoryIds", queryFilters.categoryIds.join(","));
+    }
+    if (queryFilters.minAmount !== undefined) {
+      params.set("minAmount", String(queryFilters.minAmount));
+    }
+    if (queryFilters.maxAmount !== undefined) {
+      params.set("maxAmount", String(queryFilters.maxAmount));
     }
     if (queryFilters.from) params.set("from", queryFilters.from);
     if (queryFilters.to) params.set("to", queryFilters.to);
@@ -462,6 +473,8 @@ export function TransactionList() {
           keyword={queryFilters.keyword}
           walletId={queryFilters.walletId}
           categoryIds={queryFilters.categoryIds}
+          minAmount={queryFilters.minAmount}
+          maxAmount={queryFilters.maxAmount}
           onSelectDay={(date) => {
             setFilters({
               ...filters,

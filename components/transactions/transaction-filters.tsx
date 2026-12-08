@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { DateRangePicker } from "@/components/date-range-picker";
 import { CategoryMultiSelect } from "@/components/category-multi-select";
+import { AmountInput } from "@/components/amount-input";
 
 export interface TransactionFilterState {
   period: PeriodFilter;
@@ -20,6 +21,8 @@ export interface TransactionFilterState {
   to?: string;
   keyword: string;
   categoryIds: string[];
+  minAmount?: number;
+  maxAmount?: number;
 }
 
 interface TransactionFiltersProps {
@@ -81,6 +84,23 @@ export function TransactionFilters({
         value={value.categoryIds}
         onChange={(categoryIds) => onChange({ ...value, categoryIds })}
       />
+      <div className="flex items-center gap-2">
+        <AmountInput
+          value={value.minAmount ?? ""}
+          placeholder="Từ số tiền"
+          onChange={(next) =>
+            onChange({ ...value, minAmount: next === "" ? undefined : next })
+          }
+        />
+        <span className="shrink-0 text-muted-foreground">–</span>
+        <AmountInput
+          value={value.maxAmount ?? ""}
+          placeholder="Đến số tiền"
+          onChange={(next) =>
+            onChange({ ...value, maxAmount: next === "" ? undefined : next })
+          }
+        />
+      </div>
     </div>
   );
 }

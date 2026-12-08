@@ -17,6 +17,8 @@ interface TransactionCalendarInnerProps {
   keyword: string;
   walletId: string;
   categoryIds: string[];
+  minAmount?: number;
+  maxAmount?: number;
   onSelectDay: (date: string) => void;
 }
 
@@ -24,12 +26,22 @@ export function TransactionCalendarInner({
   keyword,
   walletId,
   categoryIds,
+  minAmount,
+  maxAmount,
   onSelectDay,
 }: TransactionCalendarInnerProps) {
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
 
   const statsQuery = useQuery({
-    queryKey: ["calendar-stats", range, keyword, walletId, categoryIds],
+    queryKey: [
+      "calendar-stats",
+      range,
+      keyword,
+      walletId,
+      categoryIds,
+      minAmount,
+      maxAmount,
+    ],
     enabled: Boolean(range),
     queryFn: async () => {
       if (!range) {
@@ -41,6 +53,8 @@ export function TransactionCalendarInner({
         keyword,
         walletId,
         categoryIds,
+        minAmount,
+        maxAmount,
       });
       if (!result.success) {
         throw new Error(result.error);

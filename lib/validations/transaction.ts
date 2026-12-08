@@ -77,6 +77,8 @@ export const transactionListSchema = z.object({
   keyword: z.string().optional(),
   walletId: z.string().optional(),
   categoryIds: z.array(z.string().min(1)).max(100).optional(),
+  minAmount: z.coerce.number().nonnegative().optional(),
+  maxAmount: z.coerce.number().nonnegative().optional(),
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
@@ -97,6 +99,8 @@ export const calendarStatsSchema = z.object({
   keyword: z.string().optional(),
   walletId: z.string().optional(),
   categoryIds: z.array(z.string().min(1)).max(100).optional(),
+  minAmount: z.coerce.number().nonnegative().optional(),
+  maxAmount: z.coerce.number().nonnegative().optional(),
 });
 
 export type TransactionInput = z.input<typeof transactionSchema>;
