@@ -36,8 +36,16 @@ export function formatTime(value: string | Date): string {
   }).format(date);
 }
 
+const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Accepts a Vietnam date key ("YYYY-MM-DD"), an ISO timestamp or a Date. */
 export function formatWeekdayDate(value: string | Date): string {
-  const date = typeof value === "string" ? new Date(`${value}T00:00:00+07:00`) : value;
+  const date =
+    typeof value !== "string"
+      ? value
+      : DATE_KEY.test(value)
+        ? new Date(`${value}T00:00:00+07:00`)
+        : new Date(value);
   return new Intl.DateTimeFormat("vi-VN", {
     weekday: "long",
     day: "2-digit",
