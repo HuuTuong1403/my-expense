@@ -7,11 +7,20 @@ export const OCR_DAILY_LIMIT = 30;
 const MERCHANT_MAX_LENGTH = 100;
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 
+export const TRANSFER_CATEGORY = {
+  name: "Chuyển tiền",
+  icon: "MdSwapHoriz",
+  color: "#0ea5e9",
+} as const;
+
+export type ReceiptKind = "receipt" | "transfer";
+
 /** Structured output requested from Claude. */
 export const OcrOutputSchema = z.object({
   receipts: z.array(
     z.object({
       imageIndexes: z.array(z.number().int()),
+      kind: z.enum(["receipt", "transfer"]),
       total: z.number().nullable(),
       date: z.string().nullable(),
       merchant: z.string().nullable(),
@@ -31,6 +40,7 @@ export const extractReceiptsInputSchema = z
 
 export interface ExtractedReceipt {
   imageIndexes: number[];
+  kind: ReceiptKind;
   total: number | null;
   occurredAt: string | null;
   merchant: string | null;
@@ -39,6 +49,8 @@ export interface ExtractedReceipt {
 export interface ExtractionResult {
   receipts: ExtractedReceipt[];
   unmatchedImages: number[];
+  /** Expense category for transfers; set only when a transfer was read. */
+  transferCategoryId?: string | null;
 }
 
 const LOCAL_DATE = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?$/;
@@ -70,13 +82,14 @@ export function vnLocalToIso(value: string): string | null {
 export function buildOcrPrompt(imageCount: number): string {
   return [
     `Bạn nhận ${imageCount} ảnh, đánh số từ 1 đến ${imageCount} theo thứ tự ("Ảnh i" đứng ngay trước mỗi ảnh).`,
-    "Đây là ảnh hoá đơn / biên lai mua hàng ở Việt Nam, đơn vị tiền là VND; dấu chấm (.) là dấu phân cách hàng nghìn.",
-    "Với mỗi hoá đơn, trả về:",
-    "- imageIndexes: số thứ tự các ảnh thuộc hoá đơn đó. Nhiều ảnh chụp cùng một hoá đơn (ví dụ hoá đơn dài chụp thành 2 ảnh) phải gộp vào một mục.",
-    "- total: số tiền khách phải trả cuối cùng (sau giảm giá, đã gồm VAT/phí), số nguyên VND.",
-    '- date: ngày giờ in trên hoá đơn, dạng "YYYY-MM-DD HH:mm".',
-    "- merchant: tên cửa hàng.",
-    "Ảnh không phải hoá đơn thì không đưa vào mục nào. Không đoán: thông tin không đọc được thì để null.",
+    "Đây là ảnh hoá đơn / biên lai mua hàng, hoặc ảnh chụp màn hình giao dịch chuyển khoản (app ngân hàng, ví điện tử) ở Việt Nam, đơn vị tiền là VND; dấu chấm (.) là dấu phân cách hàng nghìn.",
+    "Với mỗi hoá đơn hoặc giao dịch chuyển khoản, trả về:",
+    "- imageIndexes: số thứ tự các ảnh thuộc mục đó. Nhiều ảnh chụp cùng một hoá đơn (ví dụ hoá đơn dài chụp thành 2 ảnh) phải gộp vào một mục.",
+    '- kind: "transfer" nếu là giao dịch chuyển khoản / chuyển tiền, "receipt" nếu là hoá đơn mua hàng.',
+    "- total: với hoá đơn là số tiền khách phải trả cuối cùng (sau giảm giá, đã gồm VAT/phí); với chuyển khoản là số tiền chuyển. Số nguyên VND.",
+    '- date: ngày giờ in trên hoá đơn hoặc thời gian giao dịch, dạng "YYYY-MM-DD HH:mm".',
+    "- merchant: tên cửa hàng; với chuyển khoản là tên người nhận.",
+    "Ảnh không phải hoá đơn hay chuyển khoản thì không đưa vào mục nào. Không đoán: thông tin không đọc được thì để null.",
   ].join("\n");
 }
 
@@ -114,6 +127,7 @@ export function normalizeExtraction(
     imageIndexes.forEach((index) => claimed.add(index));
     receipts.push({
       imageIndexes,
+      kind: item.kind === "transfer" ? "transfer" : "receipt",
       total: normalizeTotal(item.total),
       occurredAt: item.date ? vnLocalToIso(item.date) : null,
       merchant: normalizeMerchant(item.merchant),
@@ -132,7 +146,7 @@ export function normalizeExtraction(
 export function combineSelected(
   receipts: ExtractedReceipt[],
   selected: number[],
-): { amount: number; occurredAt: string | null; note: string } {
+): { amount: number; occurredAt: string | null; note: string; isTransfer: boolean } {
   const chosen = selected
     .map((index) => receipts[index])
     .filter((receipt): receipt is ExtractedReceipt => Boolean(receipt))
@@ -149,7 +163,23 @@ export function combineSelected(
         .filter((merchant): merchant is string => Boolean(merchant)),
     ),
   ];
-  return { amount, occurredAt, note: merchants.join(", ") };
+  const isTransfer =
+    chosen.length > 0 && chosen.every((receipt) => receipt.kind === "transfer");
+  return { amount, occurredAt, note: merchants.join(", "), isTransfer };
+}
+
+function categoryNameKey(name: string): string {
+  return name.normalize("NFC").trim().toLocaleLowerCase("vi");
+}
+
+/** The user's expense category for transfers, matched by name. */
+export function findTransferCategory<T extends { name: string; kind: string }>(
+  categories: T[],
+): T | undefined {
+  const target = categoryNameKey(TRANSFER_CATEGORY.name);
+  return categories.find(
+    (item) => item.kind === "expense" && categoryNameKey(item.name) === target,
+  );
 }
 
 export function formatImageList(indexes: number[]): string {

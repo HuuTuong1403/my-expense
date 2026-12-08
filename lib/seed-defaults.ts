@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { Wallet } from "@/models/wallet";
 import { Category } from "@/models/category";
+import { TRANSFER_CATEGORY, findTransferCategory } from "@/lib/receipt-ocr";
 
 interface SeedCategory {
   name: string;
@@ -59,6 +60,12 @@ const DEFAULT_CATEGORIES: SeedCategory[] = [
   },
   { name: "Hóa đơn", kind: "expense", icon: "MdReceipt", color: "#a855f7" },
   {
+    name: TRANSFER_CATEGORY.name,
+    kind: "expense",
+    icon: TRANSFER_CATEGORY.icon,
+    color: TRANSFER_CATEGORY.color,
+  },
+  {
     name: "Gia đình",
     kind: "expense",
     icon: "MdFamilyRestroom",
@@ -72,6 +79,37 @@ const DEFAULT_CATEGORIES: SeedCategory[] = [
     children: [{ name: "Làm bánh", icon: "MdCake", color: "#94a3b8" }],
   },
 ];
+
+/**
+ * Expense category for money transfers read from screenshots. Existing users
+ * get it on demand (actions/receipt-ocr.ts), not on every visit, so deleting
+ * it sticks until the next transfer is read.
+ */
+export async function ensureTransferCategory(userId: string): Promise<string> {
+  const uid = new mongoose.Types.ObjectId(userId);
+  const expenses = await Category.find({ userId: uid, kind: "expense" })
+    .select({ name: 1, kind: 1 })
+    .lean();
+  const existing = findTransferCategory(expenses);
+  if (existing) {
+    return String(existing._id);
+  }
+  const topLevel = await Category.countDocuments({ userId: uid, parentId: null });
+  const created = await Category.findOneAndUpdate(
+    { userId: uid, kind: "expense", name: TRANSFER_CATEGORY.name },
+    {
+      $setOnInsert: {
+        icon: TRANSFER_CATEGORY.icon,
+        color: TRANSFER_CATEGORY.color,
+        parentId: null,
+        sortOrder: topLevel,
+        isSystem: true,
+      },
+    },
+    { upsert: true, new: true },
+  ).lean();
+  return String(created._id);
+}
 
 export async function seedUserDefaults(userId: string): Promise<void> {
   const uid = new mongoose.Types.ObjectId(userId);

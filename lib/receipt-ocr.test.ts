@@ -4,6 +4,7 @@ import {
   combineSelected,
   extractReceiptsInputSchema,
   formatImageList,
+  findTransferCategory,
   normalizeExtraction,
   vnLocalToIso,
   type ExtractedReceipt,
@@ -33,13 +34,32 @@ describe("buildOcrPrompt", () => {
     expect(prompt).toContain("cùng một hoá đơn");
     expect(prompt).toContain("VND");
   });
+
+  it("accepts bank transfer screenshots and asks for their kind", () => {
+    const prompt = buildOcrPrompt(1);
+    expect(prompt).toContain("chuyển khoản");
+    expect(prompt).toContain('"transfer"');
+    expect(prompt).toContain("người nhận");
+  });
 });
 
 describe("normalizeExtraction", () => {
   const item = (
     imageIndexes: number[],
-    extra: Partial<{ total: number | null; date: string | null; merchant: string | null }> = {},
-  ) => ({ imageIndexes, total: 1000, date: null, merchant: null, ...extra });
+    extra: Partial<{
+      kind: "receipt" | "transfer";
+      total: number | null;
+      date: string | null;
+      merchant: string | null;
+    }> = {},
+  ) => ({
+    imageIndexes,
+    kind: "receipt" as "receipt" | "transfer",
+    total: 1000,
+    date: null,
+    merchant: null,
+    ...extra,
+  });
 
   it("normalizes a receipt photographed in two images", () => {
     expect(
@@ -59,6 +79,7 @@ describe("normalizeExtraction", () => {
       receipts: [
         {
           imageIndexes: [1, 2],
+          kind: "receipt",
           total: 125000,
           occurredAt: "2026-12-07T01:15:00.000Z",
           merchant: "Highlands",
@@ -110,13 +131,25 @@ describe("normalizeExtraction", () => {
     expect(result.receipts[0].merchant).toBeNull();
     expect(result.receipts[1].merchant).toHaveLength(100);
   });
+
+  it("keeps whether each item is a receipt or a transfer", () => {
+    const result = normalizeExtraction(
+      { receipts: [item([1], { kind: "transfer" }), item([2])] },
+      2,
+    );
+    expect(result.receipts.map((receipt) => receipt.kind)).toEqual([
+      "transfer",
+      "receipt",
+    ]);
+  });
 });
 
 describe("combineSelected", () => {
   const receipts: ExtractedReceipt[] = [
-    { imageIndexes: [2], total: 100000, occurredAt: "X", merchant: "A" },
-    { imageIndexes: [1], total: 50000, occurredAt: "Y", merchant: "B" },
-    { imageIndexes: [3], total: null, occurredAt: null, merchant: "A" },
+    { imageIndexes: [2], kind: "receipt", total: 100000, occurredAt: "X", merchant: "A" },
+    { imageIndexes: [1], kind: "transfer", total: 50000, occurredAt: "Y", merchant: "B" },
+    { imageIndexes: [3], kind: "receipt", total: null, occurredAt: null, merchant: "A" },
+    { imageIndexes: [4], kind: "transfer", total: 20000, occurredAt: null, merchant: "C" },
   ];
 
   it("sums totals, takes the date of the earliest image and joins unique merchants", () => {
@@ -124,7 +157,13 @@ describe("combineSelected", () => {
       amount: 150000,
       occurredAt: "Y",
       note: "B, A",
+      isTransfer: false,
     });
+  });
+
+  it("marks the fill as a transfer only when every ticked item is one", () => {
+    expect(combineSelected(receipts, [1, 3]).isTransfer).toBe(true);
+    expect(combineSelected(receipts, [0, 1]).isTransfer).toBe(false);
   });
 
   it("returns an empty fill when nothing is selected", () => {
@@ -132,6 +171,7 @@ describe("combineSelected", () => {
       amount: 0,
       occurredAt: null,
       note: "",
+      isTransfer: false,
     });
   });
 });
@@ -182,5 +222,27 @@ describe("undoFill", () => {
       undoFill({ categoryId: "b", categorySource: "user" }, app, prev, linked),
     ).toEqual({});
     expect(undoFill({ ...app }, app, prev, linked)).toEqual(prev);
+  });
+});
+
+describe("findTransferCategory", () => {
+  it("finds the expense category named Chuyển tiền, ignoring case and spaces", () => {
+    const categories = [
+      { id: "a", name: "Chuyển tiền", kind: "income" },
+      { id: "b", name: "Ăn uống", kind: "expense" },
+      { id: "c", name: "  chuyển TIỀN ", kind: "expense" },
+    ];
+    expect(findTransferCategory(categories)?.id).toBe("c");
+  });
+
+  it("matches names written with decomposed Vietnamese characters", () => {
+    const decomposed = "Chuyển tiền".normalize("NFD");
+    expect(
+      findTransferCategory([{ id: "x", name: decomposed, kind: "expense" }])?.id,
+    ).toBe("x");
+  });
+
+  it("returns undefined when there is no such category", () => {
+    expect(findTransferCategory([{ id: "b", name: "Ăn uống", kind: "expense" }])).toBeUndefined();
   });
 });

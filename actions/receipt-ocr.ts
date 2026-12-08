@@ -16,6 +16,7 @@ import {
   normalizeExtraction,
   type ExtractionResult,
 } from "@/lib/receipt-ocr";
+import { ensureTransferCategory } from "@/lib/seed-defaults";
 import { fail, ok, requireUserId } from "@/lib/session";
 import { ReceiptOcrUsage } from "@/models/receipt-ocr-usage";
 import type { ActionResult } from "@/types";
@@ -84,7 +85,17 @@ export async function extractReceiptsAction(
     if (response.stop_reason === "refusal" || !response.parsed_output) {
       return fail("Không đọc được hoá đơn");
     }
-    return ok(normalizeExtraction(response.parsed_output, urls.length));
+    const result = normalizeExtraction(response.parsed_output, urls.length);
+    if (result.receipts.some((receipt) => receipt.kind === "transfer")) {
+      // The read already succeeded: without the category the form keeps its hint.
+      result.transferCategoryId = await ensureTransferCategory(userId).catch(
+        (categoryError: unknown) => {
+          console.error("Transfer category lookup failed", categoryError);
+          return null;
+        },
+      );
+    }
+    return ok(result);
   } catch (error) {
     console.error(error);
     await ReceiptOcrUsage.updateOne(usageKey, { $inc: { count: -1 } }).catch(

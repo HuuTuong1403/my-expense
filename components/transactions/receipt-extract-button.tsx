@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -28,6 +30,8 @@ export interface ReceiptFill {
   occurredAt: string | null;
   note: string;
   count: number;
+  /** "Chuyển tiền" category when every ticked item is a transfer. */
+  categoryId: string | null;
 }
 
 interface ReceiptExtractButtonProps {
@@ -71,6 +75,7 @@ export interface ReceiptExtraction {
 export function useReceiptExtraction(
   onApply: (fill: ReceiptFill) => void,
 ): ReceiptExtraction {
+  const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<ExtractionResult | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
@@ -96,6 +101,10 @@ export function useReceiptExtraction(
         return;
       }
       const data = response.data;
+      if (data.transferCategoryId) {
+        // The category may have just been created for this user.
+        void queryClient.invalidateQueries({ queryKey: ["categories"] });
+      }
       setImages(snapshot);
       setResult(data);
       setSelected(
@@ -163,9 +172,19 @@ export function useReceiptExtraction(
                       })}
                     </div>
                     <div className="min-w-0 flex-1 text-sm">
-                      <p className="truncate font-medium">
-                        {receipt.merchant ?? "Không rõ cửa hàng"}
-                      </p>
+                      <div className="flex items-center gap-1.5">
+                        {receipt.kind === "transfer" ? (
+                          <Badge variant="secondary" className="shrink-0">
+                            Chuyển khoản
+                          </Badge>
+                        ) : null}
+                        <p className="truncate font-medium">
+                          {receipt.merchant ??
+                            (receipt.kind === "transfer"
+                              ? "Không rõ người nhận"
+                              : "Không rõ cửa hàng")}
+                        </p>
+                      </div>
                       {receipt.occurredAt ? (
                         <p className="text-xs text-muted-foreground">
                           {formatWeekdayDate(receipt.occurredAt)} ·{" "}
@@ -203,7 +222,14 @@ export function useReceiptExtraction(
                   if (!fill) {
                     return;
                   }
-                  onApply({ ...fill, count: selected.length });
+                  const { isTransfer, ...values } = fill;
+                  onApply({
+                    ...values,
+                    count: selected.length,
+                    categoryId: isTransfer
+                      ? (result?.transferCategoryId ?? null)
+                      : null,
+                  });
                   setOpen(false);
                 }}
               >

@@ -128,7 +128,17 @@ export function TransactionSingleForm({
 
   function applyExtraction(fill: ReceiptFill) {
     const previous = fillFields;
-    const nextCategory = applyHint(type, fill.amount);
+    // A transfer screenshot picks "Chuyển tiền" as if the user chose it, so
+    // later amount edits do not swap it for a hint.
+    const transferCategory =
+      type === "expense" && fill.categoryId
+        ? { categoryId: fill.categoryId, source: "user" as const }
+        : null;
+    if (transferCategory) {
+      setCategoryId(transferCategory.categoryId);
+      setCategorySource(transferCategory.source);
+    }
+    const nextCategory = transferCategory ?? applyHint(type, fill.amount);
     const applied = {
       amount: fill.amount as number | "",
       occurredAt: fill.occurredAt ? new Date(fill.occurredAt) : occurredAt,

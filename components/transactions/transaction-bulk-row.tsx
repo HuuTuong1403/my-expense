@@ -97,7 +97,10 @@ export function TransactionBulkRow({
     };
     const applied = {
       amount: fill.amount as BulkRow["amount"],
-      ...hintPatch(row.type, fill.amount),
+      ...(row.type === "expense" && fill.categoryId
+        ? // Treated as the user's choice so later amount edits keep it.
+          { categoryId: fill.categoryId, categorySource: "user" as const }
+        : hintPatch(row.type, fill.amount)),
       ...(fill.occurredAt
         ? { occurredAt: new Date(fill.occurredAt), dateTouched: true }
         : { occurredAt: row.occurredAt, dateTouched: row.dateTouched }),
