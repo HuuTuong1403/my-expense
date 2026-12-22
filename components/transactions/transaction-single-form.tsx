@@ -120,7 +120,7 @@ export function TransactionSingleForm({
   );
 
   // Latest values for the undo toast, which runs after later edits.
-  const fillFields = { amount, occurredAt, note, categoryId, categorySource };
+  const fillFields = { type, amount, occurredAt, note, categoryId, categorySource };
   const fillFieldsRef = useRef(fillFields);
   useEffect(() => {
     fillFieldsRef.current = fillFields;
@@ -128,18 +128,25 @@ export function TransactionSingleForm({
 
   function applyExtraction(fill: ReceiptFill) {
     const previous = fillFields;
-    // A transfer screenshot picks "Chuyển tiền" as if the user chose it, so
+    // Money received turns an expense into income; a wallet transfer stays.
+    const nextType: TransactionType =
+      fill.income && type === "expense" ? "income" : type;
+    if (nextType !== type) {
+      setType(nextType);
+    }
+    // A transfer screenshot picks its category as if the user chose it, so
     // later amount edits do not swap it for a hint.
     const transferCategory =
-      type === "expense" && fill.categoryId
+      nextType === (fill.income ? "income" : "expense") && fill.categoryId
         ? { categoryId: fill.categoryId, source: "user" as const }
         : null;
     if (transferCategory) {
       setCategoryId(transferCategory.categoryId);
       setCategorySource(transferCategory.source);
     }
-    const nextCategory = transferCategory ?? applyHint(type, fill.amount);
+    const nextCategory = transferCategory ?? applyHint(nextType, fill.amount);
     const applied = {
+      type: nextType,
       amount: fill.amount as number | "",
       occurredAt: fill.occurredAt ? new Date(fill.occurredAt) : occurredAt,
       note: note.trim() === "" ? fill.note : note,
@@ -156,8 +163,9 @@ export function TransactionSingleForm({
         label: "Hoàn tác",
         onClick: () => {
           const patch = undoFill(fillFieldsRef.current, applied, previous, [
-            ["categoryId", "categorySource"],
+            ["type", "categoryId", "categorySource"],
           ]);
+          if ("type" in patch) setType(previous.type);
           if ("amount" in patch) setAmount(previous.amount);
           if ("occurredAt" in patch) setOccurredAt(previous.occurredAt);
           if ("note" in patch) setNote(previous.note);

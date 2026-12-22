@@ -20,8 +20,11 @@ import { formatTime, formatVnd, formatWeekdayDate } from "@/lib/format";
 import { receiptThumbUrl, type ReceiptImage } from "@/lib/receipt-image";
 import {
   combineSelected,
+  defaultSelection,
   formatImageList,
+  toggleSelection,
   type ExtractionResult,
+  type ReceiptKind,
 } from "@/lib/receipt-ocr";
 import { cn } from "@/lib/utils";
 
@@ -30,9 +33,26 @@ export interface ReceiptFill {
   occurredAt: string | null;
   note: string;
   count: number;
-  /** "Chuyển tiền" / "Hóa đơn" when every ticked item is that kind of transfer. */
+  /** Money received: the transaction becomes income. */
+  income: boolean;
+  /** "Chuyển tiền" / "Hóa đơn" / income "Ngân hàng" when every ticked item is
+   *  that kind of transfer. */
   categoryId: string | null;
 }
+
+const KIND_LABEL: Record<ReceiptKind, string | null> = {
+  receipt: null,
+  utility: "Thanh toán hoá đơn",
+  transfer: "Chuyển khoản",
+  received: "Nhận tiền",
+};
+
+const UNKNOWN_NAME: Record<ReceiptKind, string> = {
+  receipt: "Không rõ cửa hàng",
+  utility: "Không rõ người nhận",
+  transfer: "Không rõ người nhận",
+  received: "Không rõ người chuyển",
+};
 
 interface ReceiptExtractButtonProps {
   loading: boolean;
@@ -107,11 +127,7 @@ export function useReceiptExtraction(
       }
       setImages(snapshot);
       setResult(data);
-      setSelected(
-        data.receipts.flatMap((receipt, index) =>
-          receipt.total !== null ? [index] : [],
-        ),
-      );
+      setSelected(defaultSelection(data.receipts));
       setOpen(true);
     } catch (error) {
       console.error(error);
@@ -150,9 +166,12 @@ export function useReceiptExtraction(
                       disabled={!readable}
                       onCheckedChange={(value) =>
                         setSelected((current) =>
-                          value === true
-                            ? [...current, index]
-                            : current.filter((item) => item !== index),
+                          toggleSelection(
+                            result.receipts,
+                            current,
+                            index,
+                            value === true,
+                          ),
                         )
                       }
                       aria-label={`Chọn hoá đơn ${index + 1}`}
@@ -173,18 +192,13 @@ export function useReceiptExtraction(
                     </div>
                     <div className="min-w-0 flex-1 text-sm">
                       <div className="flex min-w-0 items-center gap-1.5">
-                        {receipt.kind !== "receipt" ? (
+                        {KIND_LABEL[receipt.kind] ? (
                           <Badge variant="secondary" className="shrink-0">
-                            {receipt.kind === "utility"
-                              ? "Thanh toán hoá đơn"
-                              : "Chuyển khoản"}
+                            {KIND_LABEL[receipt.kind]}
                           </Badge>
                         ) : null}
                         <p className="truncate font-medium">
-                          {receipt.merchant ??
-                            (receipt.kind === "receipt"
-                              ? "Không rõ cửa hàng"
-                              : "Không rõ người nhận")}
+                          {receipt.merchant ?? UNKNOWN_NAME[receipt.kind]}
                         </p>
                       </div>
                       {receipt.occurredAt ? (
@@ -228,6 +242,7 @@ export function useReceiptExtraction(
                   onApply({
                     ...values,
                     count: selected.length,
+                    income: kind === "received",
                     categoryId:
                       kind && kind !== "receipt"
                         ? (result?.categoryIds?.[kind] ?? null)

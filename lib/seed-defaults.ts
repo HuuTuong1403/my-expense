@@ -1,7 +1,12 @@
 import mongoose from "mongoose";
 import { Wallet } from "@/models/wallet";
 import { Category } from "@/models/category";
-import { TRANSFER_CATEGORY, findCategoryByName } from "@/lib/receipt-ocr";
+import {
+  BANK_CATEGORY,
+  TRANSFER_CATEGORY,
+  findCategoryByName,
+  type CategoryDefinition,
+} from "@/lib/receipt-ocr";
 
 interface SeedCategory {
   name: string;
@@ -16,6 +21,12 @@ const DEFAULT_CATEGORIES: SeedCategory[] = [
   { name: "Thưởng", kind: "income", icon: "MdEmojiEvents", color: "#22c55e" },
   { name: "Đầu tư", kind: "income", icon: "MdTrendingUp", color: "#0d9488" },
   { name: "Quà tặng", kind: "income", icon: "FaGift", color: "#059669" },
+  {
+    name: BANK_CATEGORY.name,
+    kind: "income",
+    icon: BANK_CATEGORY.icon,
+    color: BANK_CATEGORY.color,
+  },
   { name: "Khác", kind: "income", icon: "MdMoreHoriz", color: "#64748b" },
   {
     name: "Ăn uống",
@@ -81,26 +92,26 @@ const DEFAULT_CATEGORIES: SeedCategory[] = [
 ];
 
 /**
- * Expense category for transfers read from screenshots ("Chuyển tiền",
- * "Hóa đơn"), found by name or created. Called on demand from
+ * Category for transfers read from screenshots ("Chuyển tiền", "Hóa đơn",
+ * income "Ngân hàng"), found by name or created. Called on demand from
  * actions/receipt-ocr.ts, not on every visit, so deleting one sticks until the
  * next such transfer is read.
  */
-export async function ensureExpenseCategory(
+export async function ensureCategory(
   userId: string,
-  definition: { name: string; icon: string; color: string },
+  definition: CategoryDefinition,
 ): Promise<string> {
   const uid = new mongoose.Types.ObjectId(userId);
-  const expenses = await Category.find({ userId: uid, kind: "expense" })
+  const sameKind = await Category.find({ userId: uid, kind: definition.kind })
     .select({ name: 1, kind: 1 })
     .lean();
-  const existing = findCategoryByName(expenses, definition.name);
+  const existing = findCategoryByName(sameKind, definition.name, definition.kind);
   if (existing) {
     return String(existing._id);
   }
   const topLevel = await Category.countDocuments({ userId: uid, parentId: null });
   const created = await Category.findOneAndUpdate(
-    { userId: uid, kind: "expense", name: definition.name },
+    { userId: uid, kind: definition.kind, name: definition.name },
     {
       $setOnInsert: {
         icon: definition.icon,

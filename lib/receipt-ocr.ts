@@ -19,21 +19,34 @@ export const BILL_CATEGORY = {
   color: "#a855f7",
 } as const;
 
+/** Income category for money received from someone. */
+export const BANK_CATEGORY = {
+  name: "Ngân hàng",
+  icon: "MdAccountBalance",
+  color: "#2563eb",
+} as const;
+
 /**
  * receipt: purchase receipt; utility: transfer paying a utility bill
- * (electricity, water, internet, phone, TV); transfer: money sent to a person.
+ * (electricity, water, internet, phone, TV); transfer: money sent to a person;
+ * received: money someone else sent to the user (income, the rest are expenses).
  */
-export type ReceiptKind = "receipt" | "utility" | "transfer";
+export type ReceiptKind = "receipt" | "utility" | "transfer" | "received";
 
 export type CategorizedKind = Exclude<ReceiptKind, "receipt">;
 
-/** Expense category each transfer kind is filed under. */
-export const KIND_CATEGORY: Record<
-  CategorizedKind,
-  { name: string; icon: string; color: string }
-> = {
-  utility: BILL_CATEGORY,
-  transfer: TRANSFER_CATEGORY,
+export interface CategoryDefinition {
+  name: string;
+  kind: "income" | "expense";
+  icon: string;
+  color: string;
+}
+
+/** Category each transfer kind is filed under. */
+export const KIND_CATEGORY: Record<CategorizedKind, CategoryDefinition> = {
+  utility: { ...BILL_CATEGORY, kind: "expense" },
+  transfer: { ...TRANSFER_CATEGORY, kind: "expense" },
+  received: { ...BANK_CATEGORY, kind: "income" },
 };
 
 /** Structured output requested from Claude. */
@@ -41,7 +54,7 @@ export const OcrOutputSchema = z.object({
   receipts: z.array(
     z.object({
       imageIndexes: z.array(z.number().int()),
-      kind: z.enum(["receipt", "utility", "transfer"]),
+      kind: z.enum(["receipt", "utility", "transfer", "received"]),
       total: z.number().nullable(),
       date: z.string().nullable(),
       merchant: z.string().nullable(),
@@ -70,7 +83,7 @@ export interface ExtractedReceipt {
 export interface ExtractionResult {
   receipts: ExtractedReceipt[];
   unmatchedImages: number[];
-  /** Expense category per transfer kind that was read (null if unavailable). */
+  /** Category per transfer kind that was read (null if unavailable). */
   categoryIds?: Partial<Record<CategorizedKind, string | null>>;
 }
 
@@ -106,10 +119,10 @@ export function buildOcrPrompt(imageCount: number): string {
     "Đây là ảnh hoá đơn / biên lai mua hàng, hoặc ảnh chụp màn hình giao dịch chuyển khoản (app ngân hàng, ví điện tử) ở Việt Nam, đơn vị tiền là VND; dấu chấm (.) là dấu phân cách hàng nghìn.",
     "Với mỗi hoá đơn hoặc giao dịch chuyển khoản, trả về:",
     "- imageIndexes: số thứ tự các ảnh thuộc mục đó. Nhiều ảnh chụp cùng một hoá đơn (ví dụ hoá đơn dài chụp thành 2 ảnh) phải gộp vào một mục.",
-    '- kind: "receipt" nếu là hoá đơn mua hàng; "utility" nếu là chuyển khoản / thanh toán hoá đơn dịch vụ (điện, nước, internet, điện thoại, truyền hình); "transfer" nếu là chuyển khoản / chuyển tiền cho người khác.',
-    "- total: với hoá đơn là số tiền khách phải trả cuối cùng (sau giảm giá, đã gồm VAT/phí); với chuyển khoản là số tiền chuyển. Số nguyên VND.",
+    '- kind: "receipt" nếu là hoá đơn mua hàng; "utility" nếu là chuyển khoản / thanh toán hoá đơn dịch vụ (điện, nước, internet, điện thoại, truyền hình); "transfer" nếu là chuyển khoản / chuyển tiền cho người khác; "received" nếu là tiền người khác chuyển đến cho chủ tài khoản (dấu hiệu: số tiền có dấu +, "Nhận tiền từ", "Báo có", "Tiền vào", "Đã nhận"). Màn hình "Chuyển tiền thành công" là tiền chuyển đi, không phải "received". Không rõ chiều tiền thì chọn "transfer".',
+    "- total: với hoá đơn là số tiền khách phải trả cuối cùng (sau giảm giá, đã gồm VAT/phí); với chuyển khoản là số tiền giao dịch (không phải số dư), không kèm dấu + hoặc -. Số nguyên VND.",
     '- date: ngày giờ in trên hoá đơn hoặc thời gian giao dịch, dạng "YYYY-MM-DD HH:mm".',
-    "- merchant: tên cửa hàng; với chuyển khoản là tên người nhận.",
+    '- merchant: tên cửa hàng; với chuyển khoản đi là tên người nhận; với "received" là tên người chuyển (không lấy tên ngân hàng hay số tài khoản).',
     "Ảnh không phải hoá đơn hay chuyển khoản thì không đưa vào mục nào. Không đoán: thông tin không đọc được thì để null.",
   ].join("\n");
 }
@@ -148,7 +161,7 @@ export function normalizeExtraction(
     imageIndexes.forEach((index) => claimed.add(index));
     receipts.push({
       imageIndexes,
-      kind: item.kind === "transfer" || item.kind === "utility" ? item.kind : "receipt",
+      kind: item.kind,
       total: normalizeTotal(item.total),
       occurredAt: item.date ? vnLocalToIso(item.date) : null,
       merchant: normalizeMerchant(item.merchant),
@@ -181,6 +194,44 @@ function uniqueNames(items: ExtractedReceipt[]): string[] {
   ];
 }
 
+function isIncome(receipt: ExtractedReceipt): boolean {
+  return receipt.kind === "received";
+}
+
+/**
+ * Items ticked when the result opens: those with a readable total that flow the
+ * same way as the first one. A transaction is either income or expense, so
+ * money in and money out are never summed.
+ */
+export function defaultSelection(receipts: ExtractedReceipt[]): number[] {
+  const first = receipts.find((receipt) => receipt.total !== null);
+  return first
+    ? receipts.flatMap((receipt, index) =>
+        receipt.total !== null && isIncome(receipt) === isIncome(first)
+          ? [index]
+          : [],
+      )
+    : [];
+}
+
+/** Ticks or unticks one item; ticking drops items flowing the other way. */
+export function toggleSelection(
+  receipts: ExtractedReceipt[],
+  selected: number[],
+  index: number,
+  checked: boolean,
+): number[] {
+  const others = selected.filter((item) => item !== index);
+  return checked
+    ? [
+        ...others.filter(
+          (item) => isIncome(receipts[item]) === isIncome(receipts[index]),
+        ),
+        index,
+      ]
+    : others;
+}
+
 /** Fill for the transaction form from the ticked receipts (indexes into `receipts`). */
 export function combineSelected(
   receipts: ExtractedReceipt[],
@@ -196,12 +247,20 @@ export function combineSelected(
   const occurredAt =
     chosen.find((receipt) => receipt.occurredAt)?.occurredAt ?? null;
   // Recipients of transfers go last, in one "Chuyển tiền đến …" phrase.
-  const names = uniqueNames(chosen.filter((receipt) => receipt.kind !== "transfer"));
+  const names = uniqueNames(
+    chosen.filter(
+      (receipt) => receipt.kind !== "transfer" && !isIncome(receipt),
+    ),
+  );
+  const senders = uniqueNames(chosen.filter(isIncome));
   const recipients = uniqueNames(chosen.filter((receipt) => receipt.kind === "transfer"));
-  const parts =
-    recipients.length > 0
-      ? [...names, `Chuyển tiền đến ${recipients.join(", ")}`]
-      : names;
+  const parts = [...names];
+  if (senders.length > 0) {
+    parts.push(`${senders.join(", ")} chuyển tiền`);
+  }
+  if (recipients.length > 0) {
+    parts.push(`Chuyển tiền đến ${recipients.join(", ")}`);
+  }
   const kinds = new Set(chosen.map((receipt) => receipt.kind));
   const kind = kinds.size === 1 ? chosen[0].kind : null;
   return { amount, occurredAt, note: parts.join(", "), kind };
@@ -217,14 +276,15 @@ function categoryNameKey(name: string): string {
     .toLowerCase();
 }
 
-/** The user's expense category with this name. */
+/** The user's category of this kind with this name. */
 export function findCategoryByName<T extends { name: string; kind: string }>(
   categories: T[],
   name: string,
+  kind: CategoryDefinition["kind"] = "expense",
 ): T | undefined {
   const target = categoryNameKey(name);
   return categories.find(
-    (item) => item.kind === "expense" && categoryNameKey(item.name) === target,
+    (item) => item.kind === kind && categoryNameKey(item.name) === target,
   );
 }
 

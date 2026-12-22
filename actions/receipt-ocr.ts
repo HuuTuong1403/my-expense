@@ -18,7 +18,7 @@ import {
   type CategorizedKind,
   type ExtractionResult,
 } from "@/lib/receipt-ocr";
-import { ensureExpenseCategory } from "@/lib/seed-defaults";
+import { ensureCategory } from "@/lib/seed-defaults";
 import { fail, ok, requireUserId } from "@/lib/session";
 import { ReceiptOcrUsage } from "@/models/receipt-ocr-usage";
 import type { ActionResult } from "@/types";
@@ -99,7 +99,7 @@ export async function extractReceiptsAction(
       // The read already succeeded: without the category the form keeps its hint.
       const ids = await Promise.all(
         kinds.map((kind) =>
-          ensureExpenseCategory(userId, KIND_CATEGORY[kind]).catch(
+          ensureCategory(userId, KIND_CATEGORY[kind]).catch(
             (categoryError: unknown) => {
               console.error("Transfer category lookup failed", categoryError);
               return null;

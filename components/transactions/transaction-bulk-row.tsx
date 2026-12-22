@@ -87,7 +87,9 @@ export function TransactionBulkRow({
   }
 
   function applyExtraction(fill: ReceiptFill) {
+    const type = fill.income ? "income" : row.type;
     const previous = {
+      type: row.type,
       amount: row.amount,
       categoryId: row.categoryId,
       categorySource: row.categorySource,
@@ -96,11 +98,12 @@ export function TransactionBulkRow({
       note: row.note,
     };
     const applied = {
+      type,
       amount: fill.amount as BulkRow["amount"],
-      ...(row.type === "expense" && fill.categoryId
+      ...(type === (fill.income ? "income" : "expense") && fill.categoryId
         ? // Treated as the user's choice so later amount edits keep it.
           { categoryId: fill.categoryId, categorySource: "user" as const }
-        : hintPatch(row.type, fill.amount)),
+        : hintPatch(type, fill.amount)),
       ...(fill.occurredAt
         ? { occurredAt: new Date(fill.occurredAt), dateTouched: true }
         : { occurredAt: row.occurredAt, dateTouched: row.dateTouched }),
@@ -115,7 +118,7 @@ export function TransactionBulkRow({
         onClick: () =>
           onChange((current) =>
             undoFill(current, applied, previous, [
-              ["categoryId", "categorySource"],
+              ["type", "categoryId", "categorySource"],
               ["occurredAt", "dateTouched"],
             ]),
           ),

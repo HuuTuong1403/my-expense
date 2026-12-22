@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   buildOcrPrompt,
   combineSelected,
+  defaultSelection,
   extractReceiptsInputSchema,
   formatImageList,
   findCategoryByName,
   normalizeExtraction,
+  toggleSelection,
   vnLocalToIso,
   type ExtractedReceipt,
   undoFill,
@@ -275,5 +277,83 @@ describe("findCategoryByName", () => {
     expect(
       findCategoryByName([{ id: "b", name: "Ăn uống", kind: "expense" }], "Chuyển tiền"),
     ).toBeUndefined();
+  });
+});
+
+describe("money received", () => {
+  const item = (
+    index: number,
+    kind: ExtractedReceipt["kind"],
+    total: number | null,
+    merchant: string | null = null,
+  ): ExtractedReceipt => ({
+    imageIndexes: [index],
+    kind,
+    total,
+    occurredAt: null,
+    merchant,
+  });
+  const mixed = [
+    item(1, "received", null, "X"),
+    item(2, "received", 50000, "NGUYEN VAN A"),
+    item(3, "receipt", 20000, "Circle K"),
+    item(4, "received", 30000, "TRAN B"),
+    item(5, "transfer", 10000, "C"),
+  ];
+
+  it("asks for the received kind with the sender as merchant", () => {
+    const prompt = buildOcrPrompt(1);
+    expect(prompt).toContain('"received"');
+    expect(prompt).toContain("người chuyển");
+  });
+
+  it("keeps the received kind when normalizing", () => {
+    const result = normalizeExtraction(
+      {
+        receipts: [
+          { imageIndexes: [1], kind: "received", total: 50000, date: null, merchant: "A" },
+        ],
+      },
+      1,
+    );
+    expect(result.receipts[0].kind).toBe("received");
+  });
+
+  it("notes the senders followed by 'chuyển tiền'", () => {
+    expect(combineSelected(mixed, [1])).toEqual({
+      amount: 50000,
+      occurredAt: null,
+      note: "NGUYEN VAN A chuyển tiền",
+      kind: "received",
+    });
+    expect(combineSelected(mixed, [1, 3]).note).toBe(
+      "NGUYEN VAN A, TRAN B chuyển tiền",
+    );
+  });
+
+  it("leaves the note empty when the sender is unreadable", () => {
+    expect(combineSelected([item(1, "received", 5000)], [0]).note).toBe("");
+  });
+
+  it("ticks by default only the readable items flowing like the first one", () => {
+    expect(defaultSelection(mixed)).toEqual([1, 3]);
+    expect(defaultSelection(mixed.slice(2))).toEqual([0, 2]);
+    expect(defaultSelection([item(1, "receipt", null)])).toEqual([]);
+  });
+
+  it("drops the other direction when ticking across it", () => {
+    expect(toggleSelection(mixed, [1, 3], 2, true)).toEqual([2]);
+    expect(toggleSelection(mixed, [2], 4, true)).toEqual([2, 4]);
+    expect(toggleSelection(mixed, [2, 4], 1, true)).toEqual([1]);
+    expect(toggleSelection(mixed, [2, 4], 2, false)).toEqual([4]);
+  });
+
+  it("finds income categories separately from expense ones", () => {
+    const categories = [
+      { id: "e", name: "Ngân hàng", kind: "expense" },
+      { id: "i", name: "ngân hàng", kind: "income" },
+    ];
+    expect(findCategoryByName(categories, "Ngân hàng", "income")?.id).toBe("i");
+    expect(findCategoryByName(categories, "Ngân hàng")?.id).toBe("e");
   });
 });
