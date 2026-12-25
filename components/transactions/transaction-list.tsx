@@ -22,7 +22,6 @@ import { DateRangePicker } from "@/components/date-range-picker";
 import { PageHeader } from "@/components/layout/page-header";
 import { PeriodChip } from "@/components/period-chip";
 import { ReceiptViewer } from "@/components/receipt-viewer";
-import { sectionLinkClass } from "@/components/section-title";
 import { SummaryStrip } from "@/components/summary-strip";
 import { ImportDialog } from "@/components/transactions/import-dialog";
 import { TransactionBulkEditDialog } from "@/components/transactions/transaction-bulk-edit-dialog";
@@ -37,11 +36,11 @@ import {
 import { TransactionRow } from "@/components/transactions/transaction-row";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -51,7 +50,6 @@ import { useDebounce } from "@/hooks/use-debounce";
 import { toVnDateKey } from "@/lib/date-range";
 import { formatDayLabel, formatVnd } from "@/lib/format";
 import type { ReceiptImage } from "@/lib/receipt-image";
-import { cn } from "@/lib/utils";
 import type { TransactionClient } from "@/types";
 
 interface DayGroup {
@@ -82,7 +80,6 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
   const [filterOpen, setFilterOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(initialSearch);
   const [view, setView] = useState<"list" | "calendar">("list");
-  const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [pendingDay, setPendingDay] = useState<string | null>(null);
   const [editing, setEditing] = useState<TransactionClient | null>(null);
@@ -109,6 +106,12 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
     }),
     [filters, debouncedKeyword, debouncedMin, debouncedMax, selectedWalletId],
   );
+  // Rows hidden by a new filter must not stay selected: "Xóa" would take them too.
+  const [selectionFilters, setSelectionFilters] = useState(queryFilters);
+  if (selectionFilters !== queryFilters) {
+    setSelectionFilters(queryFilters);
+    setSelected([]);
+  }
 
   const categoriesQuery = useQuery({ queryKey: ["categories"], queryFn: listCategories });
 
@@ -172,7 +175,7 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
     },
     onSuccess: async () => {
       toast.success("Đã xóa giao dịch");
-      stopSelecting();
+      setSelected([]);
       await queryClient.invalidateQueries();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -180,9 +183,10 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
 
   const allSelected = items.length > 0 && items.every((item) => selected.includes(item.id));
 
-  function stopSelecting() {
-    setSelecting(false);
-    setSelected([]);
+  function toggleItem(id: string) {
+    setSelected((current) =>
+      current.includes(id) ? current.filter((other) => other !== id) : [...current, id],
+    );
   }
 
   async function toggleDay(dateKey: string, checked: boolean) {
@@ -233,133 +237,100 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
   const filterCount = hiddenFilterCount(filters);
 
   return (
-    <div className={cn("space-y-4 md:space-y-5", selecting && "pb-16")}>
-      {selecting ? (
-        <header className="sticky top-0 z-30 -mx-4 flex min-h-11 items-center gap-1 bg-background px-4 py-1 md:mx-0 md:px-0">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="-ml-2.5"
-            aria-label="Thoát chọn nhiều"
-            onClick={stopSelecting}
-          >
-            <X />
-          </Button>
-          <h1 className="flex-1 text-[1.0625rem] font-semibold" aria-live="polite">
-            Đã chọn {selected.length}
-          </h1>
-          <Button
-            variant="link"
-            className="-mr-2 px-2 text-[0.8125rem] font-medium"
-            onClick={() => setSelected(allSelected ? [] : items.map((item) => item.id))}
-          >
-            {allSelected ? "Bỏ chọn" : "Chọn tất cả"}
-          </Button>
-        </header>
-      ) : (
-        <>
-          <PageHeader title="Giao dịch">
-            <Button
-              variant={searchOpen ? "soft" : "outline"}
-              size="icon"
-              aria-label="Tìm giao dịch"
-              aria-expanded={searchOpen}
-              onClick={() => {
-                if (searchOpen) {
-                  setFilters({ ...filters, keyword: "" });
-                }
-                setSearchOpen(!searchOpen);
-              }}
-            >
-              <Search />
+    <div className="space-y-4 md:space-y-5">
+      <PageHeader title="Giao dịch">
+        <Button
+          variant={searchOpen ? "soft" : "outline"}
+          size="icon"
+          aria-label="Tìm giao dịch"
+          aria-expanded={searchOpen}
+          onClick={() => {
+            if (searchOpen) {
+              setFilters({ ...filters, keyword: "" });
+            }
+            setSearchOpen(!searchOpen);
+          }}
+        >
+          <Search />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label={view === "list" ? "Xem dạng lịch" : "Xem dạng danh sách"}
+          onClick={() => setView(view === "list" ? "calendar" : "list")}
+        >
+          {view === "list" ? <CalendarDays /> : <List />}
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" aria-label="Thao tác khác">
+              <Ellipsis />
             </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={view === "list" ? "Xem dạng lịch" : "Xem dạng danh sách"}
-              onClick={() => setView(view === "list" ? "calendar" : "list")}
-            >
-              {view === "list" ? <CalendarDays /> : <List />}
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" aria-label="Thao tác khác">
-                  <Ellipsis />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuItem
-                  disabled={view !== "list" || items.length === 0}
-                  onSelect={() => setSelecting(true)}
-                >
-                  Chọn nhiều
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => setImportOpen(true)}>
-                  Nhập từ Excel
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <a href={exportUrl("xlsx")}>Xuất Excel</a>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <a href={exportUrl("csv")}>Xuất CSV</a>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <a href="/api/export/template">Tải file mẫu</a>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </PageHeader>
-          {searchOpen ? (
-            <Input
-              type="search"
-              autoFocus
-              aria-label="Tìm theo ghi chú"
-              placeholder="Tìm theo ghi chú"
-              value={filters.keyword}
-              onChange={(event) => setFilters({ ...filters, keyword: event.target.value })}
-            />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuItem onSelect={() => setImportOpen(true)}>
+              Nhập từ Excel
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a href={exportUrl("xlsx")}>Xuất Excel</a>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a href={exportUrl("csv")}>Xuất CSV</a>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a href="/api/export/template">Tải file mẫu</a>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </PageHeader>
+      {searchOpen ? (
+        <Input
+          type="search"
+          autoFocus
+          aria-label="Tìm theo ghi chú"
+          placeholder="Tìm theo ghi chú"
+          value={filters.keyword}
+          onChange={(event) => setFilters({ ...filters, keyword: event.target.value })}
+        />
+      ) : null}
+      <div className="flex items-center gap-2">
+        {view === "list" ? (
+          <PeriodChip
+            value={filters.period}
+            onChange={(period) => setFilters({ ...filters, period })}
+          />
+        ) : null}
+        <WalletSwitcher />
+        <Button
+          variant={filterCount > 0 ? "soft" : "outline"}
+          size="icon"
+          className="relative ml-auto text-primary md:ml-0"
+          aria-label={filterCount > 0 ? `Bộ lọc, đang dùng ${filterCount}` : "Bộ lọc"}
+          onClick={() => setFilterOpen(true)}
+        >
+          <SlidersHorizontal />
+          {filterCount > 0 ? (
+            <span className="absolute -top-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
+              {filterCount}
+            </span>
           ) : null}
-          <div className="flex items-center gap-2">
-            {view === "list" ? (
-              <PeriodChip
-                value={filters.period}
-                onChange={(period) => setFilters({ ...filters, period })}
-              />
-            ) : null}
-            <WalletSwitcher />
-            <Button
-              variant={filterCount > 0 ? "soft" : "outline"}
-              size="icon"
-              className="relative ml-auto text-primary md:ml-0"
-              aria-label={filterCount > 0 ? `Bộ lọc, đang dùng ${filterCount}` : "Bộ lọc"}
-              onClick={() => setFilterOpen(true)}
-            >
-              <SlidersHorizontal />
-              {filterCount > 0 ? (
-                <span className="absolute -top-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
-                  {filterCount}
-                </span>
-              ) : null}
-            </Button>
-          </div>
-          {view === "list" && filters.period === "custom" ? (
-            <div className="sm:w-72">
-              <DateRangePicker
-                from={filters.from ? new Date(filters.from) : undefined}
-                to={filters.to ? new Date(filters.to) : undefined}
-                onChange={(range) =>
-                  setFilters({
-                    ...filters,
-                    from: range.from ? format(range.from, "yyyy-MM-dd") : undefined,
-                    to: range.to ? format(range.to, "yyyy-MM-dd") : undefined,
-                  })
-                }
-              />
-            </div>
-          ) : null}
-        </>
-      )}
+        </Button>
+      </div>
+      {view === "list" && filters.period === "custom" ? (
+        <div className="sm:w-72">
+          <DateRangePicker
+            from={filters.from ? new Date(filters.from) : undefined}
+            to={filters.to ? new Date(filters.to) : undefined}
+            onChange={(range) =>
+              setFilters({
+                ...filters,
+                from: range.from ? format(range.from, "yyyy-MM-dd") : undefined,
+                to: range.to ? format(range.to, "yyyy-MM-dd") : undefined,
+              })
+            }
+          />
+        </div>
+      ) : null}
 
       {view === "calendar" ? (
         <TransactionCalendar
@@ -375,53 +346,53 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
         />
       ) : (
         <>
-          {selecting ? null : (
-            <SummaryStrip
-              items={[
-                { label: "Thu", amount: income, tone: "income" },
-                { label: "Chi", amount: expense, tone: "expense" },
-                { label: "Còn lại", amount: income - expense },
-              ]}
-            />
-          )}
+          <SummaryStrip
+            items={[
+              { label: "Thu", amount: income, tone: "income" },
+              { label: "Chi", amount: expense, tone: "expense" },
+              { label: "Còn lại", amount: income - expense },
+            ]}
+          />
+          {items.length > 0 ? (
+            <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 pr-2 pl-4.25 text-sm font-medium">
+              <Checkbox
+                checked={allSelected}
+                onCheckedChange={(checked) =>
+                  setSelected(checked === true ? items.map((item) => item.id) : [])
+                }
+              />
+              {listQuery.hasNextPage ? "Chọn tất cả dòng đã tải" : "Chọn tất cả"}
+            </label>
+          ) : null}
           {groups.map((group) => {
             const dayChecked = group.items.every((item) => selected.includes(item.id));
             return (
               <section key={group.dateKey} className="space-y-2">
-                <div className="flex items-center justify-between gap-3 px-1 text-[0.8125rem] leading-[1.125rem] font-medium">
-                  <h2 className="text-muted-foreground">
-                    {formatDayLabel(group.dateKey, today)}
-                  </h2>
-                  {selecting ? (
-                    <button
-                      type="button"
-                      className={sectionLinkClass}
+                <div className="flex items-center justify-between gap-3 pr-1 pl-4.25 text-[0.8125rem] leading-[1.125rem] font-medium">
+                  <label className="flex min-h-9 cursor-pointer items-center gap-3 text-muted-foreground">
+                    <Checkbox
+                      checked={dayChecked}
                       disabled={pendingDay === group.dateKey}
-                      onClick={() => void toggleDay(group.dateKey, !dayChecked)}
-                    >
-                      {dayChecked ? "Bỏ chọn ngày" : "Chọn cả ngày"}
-                    </button>
-                  ) : (
-                    <p className={group.net < 0 ? "text-expense" : "text-income"}>
-                      {group.net > 0 ? "+" : ""}
-                      {formatVnd(group.net)}
-                    </p>
-                  )}
+                      aria-label={`Chọn cả ngày ${formatDayLabel(group.dateKey, today)}`}
+                      onCheckedChange={(checked) => void toggleDay(group.dateKey, checked === true)}
+                    />
+                    <h2>{formatDayLabel(group.dateKey, today)}</h2>
+                  </label>
+                  <p className={group.net < 0 ? "text-expense" : "text-income"}>
+                    {group.net > 0 ? "+" : ""}
+                    {formatVnd(group.net)}
+                  </p>
                 </div>
                 <Card className="gap-0 py-1">
                   {group.items.map((item) => (
                     <TransactionRow
                       key={item.id}
                       item={item}
-                      selected={selecting ? selected.includes(item.id) : undefined}
+                      selected={selected.includes(item.id)}
+                      onSelectedChange={() => toggleItem(item.id)}
+                      // Once something is ticked, the whole row ticks too.
                       onClick={() =>
-                        selecting
-                          ? setSelected((current) =>
-                              current.includes(item.id)
-                                ? current.filter((id) => id !== item.id)
-                                : [...current, item.id],
-                            )
-                          : setEditing(item)
+                        selected.length > 0 ? toggleItem(item.id) : setEditing(item)
                       }
                       onViewReceipts={() => setViewer({ images: item.receipts, open: true })}
                     />
@@ -446,22 +417,28 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
         </>
       )}
 
-      {selecting ? (
+      {view === "list" && selected.length > 0 ? (
         // Covers the bottom navigation while choosing.
         <div className="fixed inset-x-0 bottom-0 z-45 border-t bg-card px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:left-62 md:px-8">
-          <div className="mx-auto flex max-w-6xl gap-2 md:justify-end">
+          <div className="mx-auto flex max-w-6xl items-center gap-2">
             <Button
-              variant="soft"
-              className="flex-1 md:flex-none"
-              disabled={selected.length === 0}
-              onClick={() => setBulkEditOpen(true)}
+              variant="ghost"
+              size="icon"
+              className="-ml-2.5"
+              aria-label="Bỏ chọn tất cả"
+              onClick={() => setSelected([])}
             >
-              Sửa {selected.length} dòng
+              <X />
+            </Button>
+            <p className="min-w-0 flex-1 truncate text-sm font-semibold" aria-live="polite">
+              Đã chọn {selected.length}
+            </p>
+            <Button variant="soft" onClick={() => setBulkEditOpen(true)}>
+              Sửa
             </Button>
             <Button
               variant="destructive"
-              className="flex-1 md:flex-none md:px-8"
-              disabled={selected.length === 0 || deleteMutation.isPending}
+              disabled={deleteMutation.isPending}
               onClick={() => setConfirmOpen(true)}
             >
               Xóa
@@ -499,7 +476,7 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
         onOpenChange={setBulkEditOpen}
         ids={selected}
         transactions={items.filter((item) => selected.includes(item.id))}
-        onDone={stopSelecting}
+        onDone={() => setSelected([])}
       />
       <ConfirmDialog
         open={confirmOpen}

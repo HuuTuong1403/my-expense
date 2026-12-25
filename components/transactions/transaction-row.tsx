@@ -11,8 +11,9 @@ interface TransactionRowProps {
   item: TransactionClient;
   onClick?: () => void;
   onViewReceipts?: () => void;
-  /** undefined = not in selection mode. */
   selected?: boolean;
+  /** Shows the checkbox. */
+  onSelectedChange?: () => void;
   /** Shown before the note instead of the time, e.g. a date. */
   when?: string;
 }
@@ -22,6 +23,7 @@ export function TransactionRow({
   onClick,
   onViewReceipts,
   selected,
+  onSelectedChange,
   when = formatTime(item.occurredAt),
 }: TransactionRowProps) {
   const title =
@@ -38,9 +40,14 @@ export function TransactionRow({
         selected && "bg-primary-soft hover:bg-primary-soft",
       )}
     >
-      {selected === undefined ? null : (
-        <Checkbox checked={selected} tabIndex={-1} aria-hidden className="pointer-events-none" />
-      )}
+      {onSelectedChange ? (
+        <Checkbox
+          checked={selected}
+          onCheckedChange={onSelectedChange}
+          aria-label={`Chọn ${title} ${formatVnd(item.amount)}`}
+          className="z-10"
+        />
+      ) : null}
       <CategoryIcon icon={item.categoryIcon} color={item.categoryColor} fallback="MdSwapHoriz" />
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-[0.9375rem] leading-[1.375rem] font-semibold">
@@ -49,7 +56,6 @@ export function TransactionRow({
             <button
               type="button"
               className="truncate text-left outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
-              aria-pressed={selected}
               onClick={onClick}
             >
               {title}
@@ -64,7 +70,7 @@ export function TransactionRow({
               aria-label="Giao dịch định kỳ"
             />
           ) : null}
-          {item.receipts.length > 0 && onViewReceipts && selected === undefined ? (
+          {item.receipts.length > 0 && onViewReceipts ? (
             <button
               type="button"
               aria-label="Xem ảnh hoá đơn"
