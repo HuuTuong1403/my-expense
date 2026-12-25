@@ -3,7 +3,8 @@ import mongoose from "mongoose";
 import { inject } from "vitest";
 import { connectDB } from "@/lib/mongodb";
 import { Category } from "@/models/category";
-import { RecurringRule } from "@/models/recurring-rule";
+import type { RuleDoc } from "@/lib/recurring-runner";
+import { RecurringRule, type IRecurringRule } from "@/models/recurring-rule";
 import { Transaction } from "@/models/transaction";
 import { Wallet } from "@/models/wallet";
 
@@ -43,4 +44,33 @@ export async function seed() {
     expenseId: String(expense._id),
     incomeId: String(income._id),
   };
+}
+
+/** An expense of 100.000 every month from 2026-10-01, recorded automatically. */
+export async function createRule(
+  owner: { userId: string; walletId: string; expenseId: string },
+  extra: Partial<Record<keyof IRecurringRule, unknown>> = {},
+): Promise<RuleDoc> {
+  const rule = await RecurringRule.create({
+    userId: owner.userId,
+    name: "Tiền nhà",
+    type: "expense",
+    amount: 100_000,
+    walletId: owner.walletId,
+    categoryId: owner.expenseId,
+    frequency: "month",
+    startDate: "2026-10-01",
+    nextDate: "2026-10-01",
+    mode: "auto",
+    ...extra,
+  } as unknown as IRecurringRule);
+  return reloadRule(rule._id);
+}
+
+export async function reloadRule(id: unknown): Promise<RuleDoc> {
+  return (await RecurringRule.findById(id).lean()) as unknown as RuleDoc;
+}
+
+export async function balanceOf(walletId: string): Promise<number | undefined> {
+  return (await Wallet.findById(walletId).lean())?.currentBalance;
 }
