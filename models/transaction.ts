@@ -13,6 +13,8 @@ export interface ITransaction {
   occurredAt: Date;
   note: string;
   receipts: { url: string; publicId: string }[];
+  recurringId: mongoose.Types.ObjectId | null;
+  recurringDate: string | null;
 }
 
 const TransactionSchema = new Schema<ITransaction>(
@@ -40,6 +42,8 @@ const TransactionSchema = new Schema<ITransaction>(
       ],
       default: [],
     },
+    recurringId: { type: Schema.Types.ObjectId, ref: "RecurringRule", default: null },
+    recurringDate: { type: String, default: null },
   },
   { timestamps: true },
 );
@@ -47,6 +51,11 @@ const TransactionSchema = new Schema<ITransaction>(
 TransactionSchema.index({ userId: 1, occurredAt: -1, _id: -1 });
 TransactionSchema.index({ userId: 1, walletId: 1 });
 TransactionSchema.index({ userId: 1, categoryId: 1 });
+// Last line of defence against recording one recurring period twice.
+TransactionSchema.index(
+  { recurringId: 1, recurringDate: 1 },
+  { unique: true, partialFilterExpression: { recurringId: { $type: "objectId" } } },
+);
 applyIdTransform(TransactionSchema);
 
 export const Transaction =

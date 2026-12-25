@@ -76,6 +76,8 @@ export interface TransactionClient {
   occurredAt: string;
   note: string;
   receipts: ReceiptImage[];
+  recurringId: string | null;
+  recurringDate: string | null;
   walletName?: string;
   fromWalletName?: string;
   toWalletName?: string;

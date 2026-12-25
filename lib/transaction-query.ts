@@ -86,6 +86,8 @@ export async function hydrateTransactions(
       // Lean rows skip schema defaults: transactions saved before receipts[]
       // existed have no field at all.
       receipts: Array.isArray(tx.receipts) ? tx.receipts : [],
+      recurringId: tx.recurringId ?? null,
+      recurringDate: tx.recurringDate ?? null,
       walletName: wallet?.name,
       fromWalletName: from?.name,
       toWalletName: to?.name,
