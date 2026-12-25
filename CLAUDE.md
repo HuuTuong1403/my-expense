@@ -19,7 +19,7 @@ npx shadcn@latest add <component>  # thêm component shadcn vào components/ui
 - Unit test dùng **Vitest** (`vitest.config.mts`, môi trường node), chỉ cho hàm thuần trong `lib/`; đặt file `*.test.ts` cạnh file nguồn. Phần UI / Server Action xác minh bằng `npx tsc --noEmit`, `npm run lint` và chạy thử app.
 - `.npmrc` có `legacy-peer-deps=true` → peer dependency không tự cài (vd `vite` cho Vitest phải cài riêng).
 - Luôn chạy test bằng `npm test` (đi qua `scripts/vitest.mjs`), không gọi `npx vitest` trực tiếp: trên Windows, cwd `d:` chữ thường làm Vitest nạp 2 bản và mọi test báo "failed to find the current suite".
-- Biến môi trường (file `.env.local`): `MONGODB_URI` (bắt buộc), `AUTH_SECRET` (NextAuth), `AUTH_URL` (mặc định `http://localhost:3000`, dùng cho link reset mật khẩu và origin WebAuthn), `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` (upload ảnh hoá đơn), `ANTHROPIC_API_KEY` (đọc số tiền từ ảnh hoá đơn).
+- Biến môi trường (file `.env.local`): `MONGODB_URI` (bắt buộc), `AUTH_SECRET` (NextAuth), `AUTH_URL` (chỉ NextAuth dùng; tên miền cho WebAuthn lấy từ request qua `lib/webauthn-rp.ts`; link trong email dùng `lib/app-url.ts`, không lấy từ request), `SMTP_USER` / `SMTP_PASS` (gửi email đặt lại mật khẩu; mặc định Gmail + mật khẩu ứng dụng; tuỳ chọn `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`), `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` (upload ảnh hoá đơn), `ANTHROPIC_API_KEY` (đọc số tiền từ ảnh hoá đơn).
 
 ### Công nghệ
 | Nhóm | Thư viện |
@@ -113,7 +113,7 @@ components/
 actions/      # Server Actions theo domain (auth, wallets, transactions, categories, budgets, savings, dashboard, settings)
 models/       # Mongoose models: user, wallet, transaction, category, budget, savings-account, receipt-ocr-usage
 lib/          # mongodb, session, serialize, balance, savings, format, date-range, excel, icons, webauthn, seed-defaults, utils (cn),
-              # cloudinary, receipt-image, receipt-ocr, mongo-errors, amount-expression, category-hint, category-selection, default-wallet,
+              # webauthn-rp, app-url, mail (nodemailer), icon-groups (icon theo nhóm + từ khoá tiếng Việt), cloudinary, receipt-image, receipt-ocr, mongo-errors, amount-expression, category-hint, category-selection, default-wallet,
               # bulk-rows, bulk-edit, transaction-query (+ *.test.ts cạnh file nguồn)
 lib/validations/  # Zod schema validate input của Server Actions
 hooks/        # use-debounce

@@ -2,9 +2,12 @@
 
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
+import { after } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { User } from "@/models/user";
 import { seedUserDefaults } from "@/lib/seed-defaults";
+import { appOrigin } from "@/lib/app-url";
+import { buildResetEmail, mailConfig, sendMail } from "@/lib/mail";
 import {
   changePasswordSchema,
   forgotPasswordSchema,
@@ -87,31 +90,49 @@ export async function logoutAction() {
   return ok();
 }
 
+const RESET_TTL_MS = 60 * 60 * 1000;
+const RESET_COOLDOWN_MS = 60 * 1000;
+
 export async function forgotPasswordAction(input: unknown) {
   const parsed = forgotPasswordSchema.safeParse(input);
   if (!parsed.success) {
     return fail(parsed.error.issues[0]?.message ?? "Email không hợp lệ");
   }
+  if (!mailConfig()) {
+    return fail("Chưa cấu hình gửi email, không thể đặt lại mật khẩu");
+  }
 
   await connectDB();
   const user = await User.findOne({ email: parsed.data.email.toLowerCase() });
+  // The answer never reveals whether the account exists, nor the link itself:
+  // anyone can type someone else's email here.
+  const answer = ok({
+    message: "Nếu email đã đăng ký, bạn sẽ nhận được liên kết đặt lại mật khẩu.",
+  });
   if (!user) {
-    return ok({
-      message: "Nếu email tồn tại, liên kết đặt lại mật khẩu đã được tạo.",
-      resetUrl: undefined as string | undefined,
-    });
+    return answer;
+  }
+  const sentAt = (user.passwordResetExpires?.getTime() ?? 0) - RESET_TTL_MS;
+  if (Date.now() - sentAt < RESET_COOLDOWN_MS) {
+    return answer;
   }
 
   const token = crypto.randomBytes(32).toString("hex");
   user.passwordResetToken = crypto.createHash("sha256").update(token).digest("hex");
-  user.passwordResetExpires = new Date(Date.now() + 60 * 60 * 1000);
+  user.passwordResetExpires = new Date(Date.now() + RESET_TTL_MS);
   await user.save();
 
-  const base = process.env.AUTH_URL ?? "http://localhost:3000";
-  return ok({
-    message: "Liên kết đặt lại mật khẩu (ứng dụng không gửi email):",
-    resetUrl: `${base}/reset-password?token=${token}` as string | undefined,
+  const { email, name } = user;
+  const url = `${appOrigin()}/reset-password?token=${token}`;
+  // After the response, so a slow mail server does not reveal existing accounts.
+  after(async () => {
+    try {
+      await sendMail(email, buildResetEmail(name, url));
+    } catch (error) {
+      console.error("[mail] password reset", error);
+    }
   });
+  return answer;
 }
 
 export async function resetPasswordAction(input: unknown) {

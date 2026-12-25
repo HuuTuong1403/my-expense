@@ -11,17 +11,19 @@ import { forgotPasswordAction } from "@/actions/auth";
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
-  const [resetUrl, setResetUrl] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
+    setPending(true);
     const result = await forgotPasswordAction({ email });
+    setPending(false);
     if (!result.success) {
       toast.error(result.error);
       return;
     }
-    setResetUrl(result.data.resetUrl ?? null);
-    toast.success(result.data.message ?? "Đã tạo liên kết đặt lại mật khẩu");
+    setMessage(result.data.message);
   }
 
   return (
@@ -35,15 +37,13 @@ export function ForgotPasswordForm() {
             <Label>Email</Label>
             <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
           </div>
-          <Button type="submit">Tạo liên kết</Button>
+          <Button type="submit" disabled={pending}>
+            {pending ? "Đang gửi..." : "Gửi liên kết"}
+          </Button>
         </form>
-        {resetUrl ? (
-          <p className="mt-4 break-all text-sm">
-            Ứng dụng không gửi email. Dùng liên kết này:
-            <br />
-            <Link className="underline" href={resetUrl}>
-              {resetUrl}
-            </Link>
+        {message ? (
+          <p role="status" className="mt-4 text-sm">
+            {message} Liên kết có hiệu lực trong 1 giờ. Nếu chưa thấy, hãy kiểm tra thư mục Spam.
           </p>
         ) : null}
         <Link className="mt-4 inline-block text-sm underline" href="/login">
