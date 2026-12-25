@@ -10,6 +10,7 @@ import {
   Tags,
   PiggyBank,
   PieChart,
+  Repeat,
   Settings,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ export const NAV_ITEMS = [
   { href: "/savings", label: "Sổ tiết kiệm", icon: Landmark },
   { href: "/categories", label: "Danh mục", icon: Tags },
   { href: "/budgets", label: "Ngân sách", icon: PiggyBank },
+  { href: "/recurring", label: "Định kỳ", icon: Repeat },
   { href: "/reports", label: "Báo cáo", icon: PieChart },
   { href: "/settings", label: "Cài đặt", icon: Settings },
 ];

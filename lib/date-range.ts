@@ -135,3 +135,15 @@ export function setVnDatePart(value: Date, dateKey: string): Date {
   );
   return new Date(shifted - VN_OFFSET_MS);
 }
+
+/** The day a date picker shows, whatever zone the device is in. */
+export function localDateToKey(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+export function keyToLocalDate(key: string): Date {
+  const [year, month, day] = splitIso(key);
+  return new Date(year, month - 1, day);
+}
