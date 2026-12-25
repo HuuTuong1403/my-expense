@@ -1,7 +1,7 @@
 # Mẫu ghi nhanh, dùng lại ngân sách, cài lên màn hình chính, hoàn tác khi xóa
 
 - **Ngày:** 2026-12-25
-- **Trạng thái:** Chờ duyệt
+- **Trạng thái:** Đã duyệt
 - **Thiết kế giao diện:** màn 01, 03, 07, 12, 13 trong `docs/design/figma-plugin/`
 
 ## 1. Mục tiêu
@@ -57,7 +57,7 @@ Index: `{userId, batchId}` và `{deletedAt}`. Mỗi giao dịch một document �
 Bấm hai lần chỉ khôi phục một lần, vì bước 3 xóa bản ghi trong cùng transaction. Ví đã lưu trữ vẫn khôi phục được, giống cách xóa đang hoàn tiền vào ví đó.
 
 ### 3.4 Dọn dẹp
-`purgeDeletedTransactions` xóa ảnh rồi xóa bản ghi có `deletedAt` quá 24 giờ. Gọi khi:
+`purgeDeletedTransactions` xóa bản ghi có `deletedAt` quá 24 giờ, sau đó mới xóa ảnh, để không thể khôi phục một giao dịch đã mất ảnh. Gọi khi:
 - người dùng mở app (cùng lúc với ghi bù định kỳ), chỉ dữ liệu của người đó;
 - cron hằng ngày, cho mọi người, trong thời gian còn lại của lượt chạy.
 
