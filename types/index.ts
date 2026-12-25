@@ -117,6 +117,23 @@ export interface RecurringOverview {
   monthlyExpense: number;
 }
 
+export interface QuickTemplateClient {
+  id: string;
+  name: string;
+  type: CategoryKind;
+  amount: number;
+  walletId: string;
+  categoryId: string;
+  /** Shown as a shortcut on the overview. */
+  onHome: boolean;
+  walletName: string;
+  categoryName: string;
+  categoryIcon: string;
+  categoryColor: string;
+  /** The wallet or category can no longer be used, so it cannot be recorded. */
+  broken: boolean;
+}
+
 export interface BudgetClient {
   id: string;
   userId: string;

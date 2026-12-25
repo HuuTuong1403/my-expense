@@ -1,9 +1,7 @@
 import { z } from "zod";
+import { objectId, positiveAmount } from "@/lib/validations/fields";
 
 export const RECURRING_MAX_RULES = 100;
-
-const objectId = (message: string) =>
-  z.string({ error: message }).regex(/^[0-9a-f]{24}$/i, message);
 
 const dateKey = z
   .string({ error: "Ngày không hợp lệ" })
@@ -14,9 +12,6 @@ const dateKey = z
   }, "Ngày không hợp lệ");
 
 const ruleId = objectId("Không tìm thấy khoản định kỳ");
-const amount = z.coerce
-  .number({ error: "Số tiền không hợp lệ" })
-  .positive("Số tiền phải lớn hơn 0");
 
 const ruleFields = z.object({
   name: z
@@ -25,7 +20,7 @@ const ruleFields = z.object({
     .min(1, "Tên bắt buộc")
     .max(80, "Tên tối đa 80 ký tự"),
   type: z.enum(["income", "expense"]),
-  amount,
+  amount: positiveAmount,
   walletId: objectId("Cần chọn ví"),
   categoryId: objectId("Cần chọn danh mục"),
   frequency: z.enum(["week", "month", "year"]),
@@ -43,7 +38,7 @@ export const recurringUpdateSchema = ruleFields.extend({
 export const recurringConfirmSchema = z.object({
   id: ruleId,
   date: dateKey,
-  amount: amount.optional(),
+  amount: positiveAmount.optional(),
   occurredDate: dateKey.optional(),
 });
 

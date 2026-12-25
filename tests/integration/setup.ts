@@ -5,6 +5,7 @@ import { connectDB } from "@/lib/mongodb";
 import { Category } from "@/models/category";
 import { DeletedTransaction } from "@/models/deleted-transaction";
 import type { RuleDoc } from "@/lib/recurring-runner";
+import { QuickTemplate } from "@/models/quick-template";
 import { RecurringRule, type IRecurringRule } from "@/models/recurring-rule";
 import { Transaction } from "@/models/transaction";
 import { Wallet } from "@/models/wallet";
@@ -15,7 +16,7 @@ export async function startDb(): Promise<void> {
   uri.pathname = `/test-${randomUUID()}`;
   process.env.MONGODB_URI = uri.toString();
   await connectDB();
-  for (const model of [Wallet, Category, Transaction, RecurringRule, DeletedTransaction]) {
+  for (const model of [Wallet, Category, Transaction, RecurringRule, DeletedTransaction, QuickTemplate]) {
     await model.createCollection();
     await model.syncIndexes();
   }

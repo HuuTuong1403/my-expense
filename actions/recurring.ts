@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { toVnDateKey } from "@/lib/date-range";
+import { checkReferences } from "@/lib/money-references";
 import {
   dueDates,
   firstOnOrAfter,
@@ -32,7 +33,6 @@ import { RecurringRule } from "@/models/recurring-rule";
 import { Transaction } from "@/models/transaction";
 import { Wallet } from "@/models/wallet";
 import type {
-  CategoryKind,
   RecurringIssue,
   RecurringOverview,
   RecurringRuleClient,
@@ -63,25 +63,6 @@ function revalidateMoney() {
 
 async function findRule(userId: string, id: string): Promise<RuleDoc | null> {
   return (await RecurringRule.findOne({ _id: id, userId }).lean()) as unknown as RuleDoc | null;
-}
-
-async function checkReferences(
-  userId: string,
-  input: { type: CategoryKind; walletId: string; categoryId: string },
-): Promise<string | null> {
-  const [wallet, category] = await Promise.all([
-    Wallet.exists({
-      _id: input.walletId,
-      userId,
-      isArchived: false,
-      type: { $ne: "savings" },
-    }),
-    Category.exists({ _id: input.categoryId, userId, kind: input.type }),
-  ]);
-  if (!wallet) {
-    return "Ví không hợp lệ";
-  }
-  return category ? null : "Danh mục không hợp lệ";
 }
 
 const runForUser = (userId: string) =>
