@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CalendarDays, Download, FileSpreadsheet, List, Paperclip, Pencil, Trash2, Upload } from "lucide-react";
+import { CalendarDays, Download, FileSpreadsheet, List, Paperclip, Pencil, Repeat, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -403,6 +403,13 @@ export function TransactionList() {
                                   ? `${item.fromWalletName} → ${item.toWalletName}`
                                   : item.categoryName}
                               </span>
+                              {item.recurringId ? (
+                                <Repeat
+                                  className="size-3.5 shrink-0 text-muted-foreground"
+                                  role="img"
+                                  aria-label="Giao dịch định kỳ"
+                                />
+                              ) : null}
                               {item.receipts.length > 0 ? (
                                 <span
                                   role="link"

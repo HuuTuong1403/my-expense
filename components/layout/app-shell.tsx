@@ -19,6 +19,7 @@ import {
 import { NavLinks } from "@/components/layout/nav-links";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { formatVnd } from "@/lib/format";
+import { RecurringRunner } from "@/components/recurring/recurring-runner";
 import { TransactionDialog } from "@/components/transactions/transaction-dialog";
 import { useSelectedWallet } from "@/components/wallets/selected-wallet-context";
 
@@ -127,6 +128,7 @@ export function AppShell({
       </Sheet>
 
       <BottomNav />
+      <RecurringRunner />
       <TransactionDialog open={txOpen} onOpenChange={setTxOpen} />
     </div>
   );

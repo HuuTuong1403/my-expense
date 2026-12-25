@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FinanceCharts } from "@/components/reports/finance-charts";
 import { formatDateTime, formatVnd } from "@/lib/format";
 import { AppIcon } from "@/components/app-icon";
+import { RecurringPendingCard } from "@/components/recurring/recurring-pending-card";
 import { useSelectedWallet } from "@/components/wallets/selected-wallet-context";
 import { getDashboardSummary } from "@/actions/dashboard";
 import type { DashboardSummary } from "@/types";
@@ -30,6 +31,7 @@ export function DashboardView({ data: initialData }: DashboardViewProps) {
 
   return (
     <div className="space-y-4">
+      <RecurringPendingCard />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {wallet ? (
           <Stat title={`Số dư ${wallet.name}`} value={formatVnd(wallet.currentBalance)} />
