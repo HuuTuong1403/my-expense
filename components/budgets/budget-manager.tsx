@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, PiggyBank, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, PiggyBank, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { listBudgetsAction, upsertBudgetAction } from "@/actions/budgets";
+import { copyBudgetsAction, listBudgetsAction, upsertBudgetAction } from "@/actions/budgets";
 import { AmountInput, parseAmountInput } from "@/components/amount-input";
 import { BudgetBar, BudgetTag } from "@/components/budgets/budget-bar";
 import { DailyBudgetCard } from "@/components/budgets/daily-budget-card";
@@ -29,6 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAction } from "@/components/use-action";
 import { daysLeftInMonth, perDay, shiftMonth } from "@/lib/budget-plan";
 import { currentYearMonth, toVnDateKey } from "@/lib/date-range";
 import { formatVnd } from "@/lib/format";
@@ -55,7 +56,19 @@ export function BudgetManager() {
     placeholderData: keepPreviousData,
   });
 
+  const { pending: copying, run } = useAction();
+
   const items = query.data?.items ?? [];
+  // While another month loads, the previous one is still shown.
+  const copySource = query.isPlaceholderData ? null : query.data?.copySource;
+  const sourceName = copySource
+    ? `tháng ${copySource.month}${copySource.year === year ? "" : `/${copySource.year}`}`
+    : "";
+  const copyBudgets = () =>
+    run(
+      () => copyBudgetsAction({ year, month }),
+      (data) => `Đã đặt ngân sách cho ${data?.copied ?? 0} danh mục`,
+    );
   const planned = items.filter((item) => item.amount > 0);
   const unplanned = items.filter((item) => item.amount === 0);
   const days = daysLeftInMonth(year, month, toVnDateKey(new Date()));
@@ -98,6 +111,20 @@ export function BudgetManager() {
       {planned.length > 0 ? (
         <>
           <DailyBudgetCard items={items} year={year} month={month} />
+          {copySource ? (
+            <button
+              type="button"
+              disabled={copying}
+              onClick={copyBudgets}
+              className="flex min-h-13 w-full items-center gap-3 rounded-xl bg-primary-soft px-4 py-2 text-left text-[0.9375rem] font-semibold text-primary-soft-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
+            >
+              <Copy className="size-5 shrink-0" />
+              <span className="min-w-0 flex-1">
+                Dùng lại {sourceName} cho {copySource.count} danh mục còn thiếu
+              </span>
+              <ChevronRight className="size-[1.125rem] shrink-0" />
+            </button>
+          ) : null}
           <SectionTitle title="Theo danh mục" />
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
             {planned.map((item) => (
@@ -119,9 +146,19 @@ export function BudgetManager() {
           <p className="text-muted-foreground">
             Đặt mức chi cho từng danh mục để biết mỗi ngày còn tiêu được bao nhiêu.
           </p>
-          <Button className="mt-2" onClick={() => setEditing({ categoryId: "", amount: 0 })}>
-            Đặt ngân sách
-          </Button>
+          <div className="mt-2 flex flex-wrap justify-center gap-2">
+            {copySource ? (
+              <Button disabled={copying} onClick={copyBudgets}>
+                {copying ? "Đang đặt..." : `Dùng lại ngân sách ${sourceName}`}
+              </Button>
+            ) : null}
+            <Button
+              variant={copySource ? "outline" : "default"}
+              onClick={() => setEditing({ categoryId: "", amount: 0 })}
+            >
+              Đặt ngân sách
+            </Button>
+          </div>
         </Card>
       ) : (
         <div className="h-32 animate-pulse rounded-xl bg-muted" />
@@ -252,7 +289,7 @@ function BudgetForm({
     }
     toast.success(value > 0 ? "Đã lưu ngân sách" : "Đã bỏ ngân sách");
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["budgets", year, month] }),
+      queryClient.invalidateQueries({ queryKey: ["budgets"] }),
       queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
     ]);
     onClose();

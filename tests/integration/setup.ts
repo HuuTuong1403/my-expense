@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { inject } from "vitest";
 import { connectDB } from "@/lib/mongodb";
+import { Budget } from "@/models/budget";
 import { Category } from "@/models/category";
 import { DeletedTransaction } from "@/models/deleted-transaction";
 import type { RuleDoc } from "@/lib/recurring-runner";
@@ -16,7 +17,7 @@ export async function startDb(): Promise<void> {
   uri.pathname = `/test-${randomUUID()}`;
   process.env.MONGODB_URI = uri.toString();
   await connectDB();
-  for (const model of [Wallet, Category, Transaction, RecurringRule, DeletedTransaction, QuickTemplate]) {
+  for (const model of [Wallet, Category, Transaction, RecurringRule, DeletedTransaction, QuickTemplate, Budget]) {
     await model.createCollection();
     await model.syncIndexes();
   }
