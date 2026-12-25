@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { inject } from "vitest";
 import { connectDB } from "@/lib/mongodb";
 import { Category } from "@/models/category";
+import { DeletedTransaction } from "@/models/deleted-transaction";
 import type { RuleDoc } from "@/lib/recurring-runner";
 import { RecurringRule, type IRecurringRule } from "@/models/recurring-rule";
 import { Transaction } from "@/models/transaction";
@@ -14,7 +15,7 @@ export async function startDb(): Promise<void> {
   uri.pathname = `/test-${randomUUID()}`;
   process.env.MONGODB_URI = uri.toString();
   await connectDB();
-  for (const model of [Wallet, Category, Transaction, RecurringRule]) {
+  for (const model of [Wallet, Category, Transaction, RecurringRule, DeletedTransaction]) {
     await model.createCollection();
     await model.syncIndexes();
   }

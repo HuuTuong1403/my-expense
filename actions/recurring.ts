@@ -16,6 +16,7 @@ import {
   type RuleDoc,
 } from "@/lib/recurring-runner";
 import { serializeDoc } from "@/lib/serialize";
+import { purgeDeletedQuietly } from "@/lib/deleted-transactions";
 import { fail, ok, requireUserId } from "@/lib/session";
 import {
   RECURRING_MAX_RULES,
@@ -318,5 +319,6 @@ export async function runRecurringAction() {
   if (summary.created > 0 || summary.paused > 0) {
     revalidateMoney();
   }
+  await purgeDeletedQuietly({ userId, deadline: Date.now() + 5_000 });
   return ok(summary);
 }

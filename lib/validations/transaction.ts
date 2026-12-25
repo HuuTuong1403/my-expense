@@ -84,8 +84,10 @@ export const transactionListSchema = z.object({
 });
 
 export const bulkDeleteSchema = z.object({
-  ids: z.array(z.string().min(1)).min(1),
+  ids: z.array(z.string().regex(/^[0-9a-f]{24}$/i)).min(1),
 });
+
+export const restoreSchema = z.object({ batchId: z.uuid() });
 
 export const transactionIdsByDaySchema = transactionListSchema
   .omit({ cursor: true, limit: true })

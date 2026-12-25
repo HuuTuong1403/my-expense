@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { toVnDateKey } from "@/lib/date-range";
+import { purgeDeletedQuietly } from "@/lib/deleted-transactions";
 import { connectDB } from "@/lib/mongodb";
 import { runDueRules } from "@/lib/recurring-runner";
 
@@ -25,5 +26,7 @@ export async function GET(request: Request) {
   }
   const deadline = Date.now() + RUN_BUDGET_MS;
   await connectDB();
-  return Response.json(await runDueRules({ today: toVnDateKey(new Date()), deadline }));
+  const summary = await runDueRules({ today: toVnDateKey(new Date()), deadline });
+  await purgeDeletedQuietly({ deadline });
+  return Response.json(summary);
 }

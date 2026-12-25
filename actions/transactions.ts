@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { fail, ok, requireUserId } from "@/lib/session";
 import { serializeDoc } from "@/lib/serialize";
 import { applyBalanceDelta, withMongoTransaction } from "@/lib/balance";
+import { deleteTransactions, restoreTransactions } from "@/lib/deleted-transactions";
 import {
   buildListFilter,
   hydrateTransactions,
@@ -26,6 +27,7 @@ import {
   bulkDeleteSchema,
   bulkUpdateSchema,
   calendarStatsSchema,
+  restoreSchema,
   transactionIdsByDaySchema,
   transactionListSchema,
   transactionSchema,
@@ -345,39 +347,41 @@ export async function deleteTransactionsAction(input: unknown) {
   }
 
   const userId = await requireUserId();
-  const txs = await Transaction.find({ _id: { $in: parsed.data.ids }, userId });
-
-  await withMongoTransaction(async (session) => {
-    for (const tx of txs) {
-      await applyBalanceDelta(
-        session,
-        userId,
-        {
-          type: tx.type,
-          amount: tx.amount,
-          walletId: tx.walletId ? String(tx.walletId) : null,
-          fromWalletId: tx.fromWalletId ? String(tx.fromWalletId) : null,
-          toWalletId: tx.toWalletId ? String(tx.toWalletId) : null,
-        },
-        -1,
-      );
-      await tx.deleteOne({ session });
-    }
-    return { deleted: txs.length };
-  });
-
-  await Promise.all(
-    txs
-      .flatMap((tx) => tx.receipts.map((receipt) => receipt.publicId))
-      .map((id) => destroyReceipt(id)),
-  );
+  const result = await deleteTransactions(userId, parsed.data.ids);
 
   revalidatePath("/");
   revalidatePath("/transactions");
   revalidatePath("/wallets");
   revalidatePath("/budgets");
   revalidatePath("/reports");
-  return ok({ deleted: txs.length });
+  return ok(result);
+}
+
+const RESTORE_ERROR = {
+  gone: "Không còn hoàn tác được",
+  reference: "Ví hoặc danh mục của giao dịch đã bị xóa",
+  duplicate: "Kỳ định kỳ này đã được ghi lại",
+};
+
+/** Undoes one delete, see `deleteTransactionsAction`. */
+export async function restoreTransactionsAction(input: unknown) {
+  const parsed = restoreSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail(RESTORE_ERROR.gone);
+  }
+
+  const userId = await requireUserId();
+  const result = await restoreTransactions(userId, parsed.data.batchId);
+  if ("error" in result) {
+    return fail(RESTORE_ERROR[result.error]);
+  }
+
+  revalidatePath("/");
+  revalidatePath("/transactions");
+  revalidatePath("/wallets");
+  revalidatePath("/budgets");
+  revalidatePath("/reports");
+  return ok(result);
 }
 
 export async function getReceiptUploadSignatureAction() {
