@@ -1,6 +1,7 @@
 import * as Md from "react-icons/md";
 import * as Fa from "react-icons/fa";
 import * as Hi from "react-icons/hi";
+import { ICON_GROUPS } from "@/lib/icon-groups";
 
 export const COLOR_OPTIONS = [
   "#16a34a",
@@ -23,73 +24,48 @@ export const COLOR_OPTIONS = [
   "#84cc16",
 ];
 
-export const ICON_OPTIONS = [
-  "MdWork",
-  "MdEmojiEvents",
-  "MdTrendingUp",
-  "FaGift",
-  "MdMoreHoriz",
-  "MdRestaurant",
-  "MdDinnerDining",
-  "MdLocalCafe",
-  "MdDirectionsCar",
-  "MdHome",
-  "FaShoppingBag",
-  "MdLocalHospital",
-  "MdSchool",
-  "MdSportsEsports",
-  "MdReceipt",
-  "MdFamilyRestroom",
-  "MdPayments",
-  "MdAccountBalance",
-  "MdAccountBalanceWallet",
-  "MdCreditCard",
-  "FaWallet",
-  "FaUniversity",
-  "FaMoneyBillWave",
-  "HiCreditCard",
-  "MdPhoneIphone",
-  "MdFlight",
-  "MdPets",
-  "MdFitnessCenter",
-  "MdMovie",
-  "MdLocalGroceryStore",
-  "MdElectricalServices",
-  "MdWaterDrop",
-  "MdWifi",
-  "MdChildCare",
-  "FaHeart",
-  "FaCar",
-  "FaHome",
-  "HiCash",
-  "MdCheckroom",
-  "FaShoePrints",
-  "MdCake",
-] as const;
-
 const ICON_NAME_PATTERN = /^(Md|Fa|Hi)[A-Z]/;
 
 function collectPackNames(pack: object) {
   return Object.keys(pack).filter((key) => ICON_NAME_PATTERN.test(key));
 }
 
-const ALL_ICON_NAMES: string[] = Array.from(
-  new Set([...ICON_OPTIONS, ...collectPackNames(Md), ...collectPackNames(Fa), ...collectPackNames(Hi)]),
+const ALL_ICON_NAMES: string[] = [Md, Fa, Hi].flatMap(collectPackNames);
+
+/** Lowercase words without diacritics, so "ca phe" finds "cà phê". */
+function toWords(text: string): string[] {
+  return text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+const KEYWORDS: { name: string; words: string[] }[] = ICON_GROUPS.flatMap((group) =>
+  Object.entries(group.icons).map(([name, keywords]) => ({ name, words: toWords(keywords) })),
 );
 
-export function searchIcons(query: string, limit = 80): string[] {
-  const term = query.trim().toLowerCase().replaceAll(" ", "");
-  if (!term) {
-    return ICON_OPTIONS.slice();
+/**
+ * Vietnamese keywords first (whole words; the last one may be half-typed),
+ * then any react-icons name containing the English term.
+ */
+export function searchIcons(query: string, limit = 120): string[] {
+  const words = toWords(query);
+  if (words.length === 0) {
+    return [];
   }
-  const matches: string[] = [];
-  for (const name of ALL_ICON_NAMES) {
-    if (name.toLowerCase().includes(term)) {
-      matches.push(name);
-      if (matches.length >= limit) {
-        break;
-      }
-    }
-  }
-  return matches;
+  const last = words.length - 1;
+  const matches = KEYWORDS.filter((item) =>
+    words.every((word, index) =>
+      item.words.some((known) => (index === last ? known.startsWith(word) : known === word)),
+    ),
+  ).map((item) => item.name);
+
+  const term = words.join("");
+  // Two letters match almost every English name; wait for a real word.
+  const byName =
+    term.length < 3 ? [] : ALL_ICON_NAMES.filter((name) => name.toLowerCase().includes(term));
+  return [...new Set([...matches, ...byName])].slice(0, limit);
 }
