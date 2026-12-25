@@ -13,13 +13,14 @@ npm run build    # build production (kiểm tra type + build)
 npm run start    # chạy bản build
 npm run lint     # ESLint (eslint-config-next)
 npm test         # Vitest — unit test cho lib/**/*.test.ts
+npm run test:integration # Vitest + MongoDB tạm (tests/integration), lần đầu tải khoảng 600 MB
 npx tsc --noEmit # kiểm tra type nhanh, không build
 npx shadcn@latest add <component>  # thêm component shadcn vào components/ui
 ```
-- Unit test dùng **Vitest** (`vitest.config.mts`, môi trường node), chỉ cho hàm thuần trong `lib/`; đặt file `*.test.ts` cạnh file nguồn. Phần UI / Server Action xác minh bằng `npx tsc --noEmit`, `npm run lint` và chạy thử app.
+- Unit test dùng **Vitest** (`vitest.config.mts`, môi trường node), chỉ cho hàm thuần trong `lib/`; đặt file `*.test.ts` cạnh file nguồn. Phần cần database (ghi định kỳ, Server Action liên quan) test ở `tests/integration/` với `mongodb-memory-server-core` chạy replica set tạm; **không bao giờ** dùng `MONGODB_URI` trong `.env.local` để test. Phần còn lại của UI / Server Action xác minh bằng `npx tsc --noEmit`, `npm run lint` và chạy thử app.
 - `.npmrc` có `legacy-peer-deps=true` → peer dependency không tự cài (vd `vite` cho Vitest phải cài riêng).
 - Luôn chạy test bằng `npm test` (đi qua `scripts/vitest.mjs`), không gọi `npx vitest` trực tiếp: trên Windows, cwd `d:` chữ thường làm Vitest nạp 2 bản và mọi test báo "failed to find the current suite".
-- Biến môi trường (file `.env.local`): `MONGODB_URI` (bắt buộc), `AUTH_SECRET` (NextAuth), `AUTH_URL` (chỉ NextAuth dùng; tên miền cho WebAuthn lấy từ request qua `lib/webauthn-rp.ts`; link trong email dùng `lib/app-url.ts`, không lấy từ request), `SMTP_USER` / `SMTP_PASS` (gửi email đặt lại mật khẩu; mặc định Gmail + mật khẩu ứng dụng; tuỳ chọn `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`), `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` (upload ảnh hoá đơn), `ANTHROPIC_API_KEY` (đọc số tiền từ ảnh hoá đơn).
+- Biến môi trường (file `.env.local`): `MONGODB_URI` (bắt buộc), `AUTH_SECRET` (NextAuth), `AUTH_URL` (chỉ NextAuth dùng; tên miền cho WebAuthn lấy từ request qua `lib/webauthn-rp.ts`; link trong email dùng `lib/app-url.ts`, không lấy từ request), `SMTP_USER` / `SMTP_PASS` (gửi email đặt lại mật khẩu; mặc định Gmail + mật khẩu ứng dụng; tuỳ chọn `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`), `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` (upload ảnh hoá đơn), `ANTHROPIC_API_KEY` (đọc số tiền từ ảnh hoá đơn), `CRON_SECRET` (bảo vệ `/api/cron/recurring`; chưa đặt thì cron trả 401, app vẫn ghi bù khi mở).
 
 ### Công nghệ
 | Nhóm | Thư viện |
@@ -55,6 +56,7 @@ npx shadcn@latest add <component>  # thêm component shadcn vào components/ui
 Chức năng chính:
 - **Tổng quan (Dashboard)** — tổng số dư khả dụng, tóm tắt thu/chi. Tổng quan và Báo cáo lọc theo ví đang chọn (`lib/wallet-filter.ts`).
 - **Giao dịch** — thu (`income`), chi (`expense`), chuyển ví (`transfer`); dạng danh sách + lịch; bộ lọc theo kỳ (`PeriodFilter`), nhiều danh mục (`categoryIds`) và khoảng tiền (`minAmount`/`maxAmount`, `lib/amount-range.ts`); thêm nhiều giao dịch cùng lúc (dạng bảng); ô số tiền nhận phép tính (`lib/amount-expression.ts`, vd `50k+20k`); gợi ý danh mục theo số tiền từ lịch sử (`lib/category-hint.ts`); mặc định ví đang chọn / ví dùng lần cuối; sửa hàng loạt danh mục, ngày, ghi chú cho các dòng đã tick; đính kèm tối đa 5 ảnh hoá đơn (Cloudinary, kéo thả / dán ảnh; lưu `receipts[]`; xem bằng carousel có zoom/tải ảnh); đọc số tiền/ngày/cửa hàng từ ảnh hoá đơn hoặc ảnh chuyển khoản bằng Claude (30 lượt/user/ngày; chuyển khoản cho người → danh mục chi "Chuyển tiền" + ghi chú "Chuyển tiền đến …", chuyển khoản trả điện/nước/internet/điện thoại/truyền hình → "Hóa đơn"; nhận tiền từ người khác → tự đổi sang thu nhập + danh mục thu "Ngân hàng" + ghi chú "… chuyển tiền", không cộng chung ảnh thu với ảnh chi; danh mục tạo nếu chưa có); import/export Excel.
+- **Giao dịch định kỳ** — thu/chi lặp theo tuần, tháng, năm; mỗi khoản chọn "Tự ghi" hoặc "Nhắc để xác nhận". Ghi bù khi mở app (`components/recurring/recurring-runner.tsx`), cron Vercel mỗi ngày là lớp phụ (`vercel.json`); cả hai gọi `runDueRules` (`lib/recurring-runner.ts`). Mỗi kỳ chỉ ghi một lần nhờ dịch `nextDate` có điều kiện trong transaction + index unique `{recurringId, recurringDate}`. Ngày của kỳ là chuỗi `YYYY-MM-DD` giờ VN (`lib/recurrence.ts`). Ví/danh mục đang dùng cho khoản định kỳ không lưu trữ/xoá được.
 - **Ví** — loại `cash | bank | ewallet | credit | savings`; số dư ban đầu/hiện tại, có/không tính vào tổng, kéo thả sắp xếp, lưu trữ (archive).
 - **Sổ tiết kiệm** — mở sổ, gửi thêm, rút, tất toán, xoá (xoá cả giao dịch liên quan và hoàn lại số dư ví) (`lib/savings.ts`, `actions/savings.ts`).
 - **Danh mục** — thu/chi, dạng cây (cha–con), icon & màu; dữ liệu mặc định được seed khi user vào app (`lib/seed-defaults.ts`).
@@ -90,11 +92,12 @@ app/
 ├── (app)/                   # Trang cần đăng nhập, bọc bởi AppShell
 │   ├── layout.tsx           # Kiểm tra session, seed dữ liệu, nạp ví
 │   ├── page.tsx             # Dashboard "/"
-│   ├── transactions/ wallets/ savings/ categories/ budgets/ reports/ settings/
+│   ├── transactions/ wallets/ savings/ categories/ budgets/ recurring/ reports/ settings/
 │   ├── loading.tsx, error.tsx
 └── api/
     ├── auth/[...nextauth]/  # NextAuth handlers
     ├── webauthn/            # register, authenticate
+    ├── cron/recurring/      # cron ghi định kỳ (CRON_SECRET)
     ├── export/              # transactions, template (Excel)
     └── import/transactions/ # import Excel
 
@@ -102,7 +105,7 @@ components/
 ├── ui/                      # shadcn/ui primitives — hạn chế sửa tay, thêm bằng shadcn CLI
 ├── layout/                  # app-shell (sidebar + header + Sheet mobile), bottom-nav, nav-links (NAV_ITEMS)
 ├── providers.tsx            # SessionProvider, QueryClientProvider, ThemeProvider, TooltipProvider, Toaster
-├── <feature>/               # auth, dashboard, transactions, wallets, savings, categories, budgets, reports, settings
+├── <feature>/               # auth, dashboard, transactions, wallets, savings, categories, budgets, recurring, reports, settings
 │                            #   *-manager.tsx / *-list.tsx: màn hình chính; *-dialog.tsx: form tạo/sửa
 │                            #   *-inner.tsx: phần nặng (Highcharts, FullCalendar) load bằng next/dynamic
 ├── wallets/selected-wallet-context.tsx  # context ví đang chọn (dùng chung toàn app)
@@ -110,12 +113,13 @@ components/
     category-tree-select, category-multi-select, image-upload, receipt-viewer,
     confirm-dialog, app-icon   # component dùng chung
 
-actions/      # Server Actions theo domain (auth, wallets, transactions, categories, budgets, savings, dashboard, settings)
-models/       # Mongoose models: user, wallet, transaction, category, budget, savings-account, receipt-ocr-usage
+actions/      # Server Actions theo domain (auth, wallets, transactions, categories, budgets, savings, recurring, dashboard, settings)
+models/       # Mongoose models: user, wallet, transaction, category, budget, savings-account, recurring-rule, receipt-ocr-usage
 lib/          # mongodb, session, serialize, balance, savings, format, date-range, excel, icons, webauthn, seed-defaults, utils (cn),
               # webauthn-rp, app-url, mail (nodemailer), icon-groups (icon theo nhóm + từ khoá tiếng Việt), cloudinary, receipt-image, receipt-ocr, mongo-errors, amount-expression, category-hint, category-selection, default-wallet,
-              # bulk-rows, bulk-edit, transaction-query (+ *.test.ts cạnh file nguồn)
+              # bulk-rows, bulk-edit, transaction-query, recurrence, recurring-runner (+ *.test.ts cạnh file nguồn)
 lib/validations/  # Zod schema validate input của Server Actions
+tests/integration/  # test cần MongoDB (replica set tạm)
 hooks/        # use-debounce
 types/        # index.ts (kiểu *Client, enum), next-auth.d.ts (mở rộng Session)
 ```

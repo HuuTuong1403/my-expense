@@ -198,7 +198,6 @@ export function RecurringManager() {
                 rule={rule}
                 detail={[
                   formatDate(keyToLocalDate(rule.nextDate)),
-                  FREQUENCY_LABEL[rule.frequency],
                   MODE_LABEL[rule.mode],
                 ]}
                 onClick={() => edit(rule)}

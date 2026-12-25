@@ -43,9 +43,9 @@ export function RecurringPendingCard() {
               <AppIcon name={rule.categoryIcon ?? "MdCategory"} className="size-5" />
             </span>
             <span className="min-w-0">
-              <span className="block truncate font-medium">{rule.name} đến hạn</span>
+              <span className="block truncate font-medium">{rule.name}</span>
               <span className="block text-xs text-muted-foreground">
-                {formatVnd(rule.amount)} · {rule.walletName}
+                Đến hạn · {formatVnd(rule.amount)} · {rule.walletName}
               </span>
             </span>
           </button>
