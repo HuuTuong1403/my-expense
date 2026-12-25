@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { fail, ok, requireUserId } from "@/lib/session";
 import { serializeDoc, serializeMany } from "@/lib/serialize";
 import { Category } from "@/models/category";
+import { RecurringRule } from "@/models/recurring-rule";
 import { Transaction } from "@/models/transaction";
 import {
   categoryReorderSchema,
@@ -117,12 +118,20 @@ export async function updateCategoryAction(input: unknown) {
 
 export async function deleteCategoryAction(id: string) {
   const userId = await requireUserId();
+  const childIds = await Category.find({ userId, parentId: id }).distinct("_id");
+  const rules = await RecurringRule.countDocuments({
+    userId,
+    categoryId: { $in: [id, ...childIds] },
+  });
+  if (rules > 0) {
+    return fail(
+      `Danh mục đang dùng cho ${rules} khoản định kỳ. Hãy đổi danh mục hoặc xóa các khoản đó trước.`,
+    );
+  }
   const used = await Transaction.exists({ userId, categoryId: id });
   const childUsed = await Transaction.exists({
     userId,
-    categoryId: {
-      $in: await Category.find({ userId, parentId: id }).distinct("_id"),
-    },
+    categoryId: { $in: childIds },
   });
   if (used || childUsed) {
     return fail("Không thể xóa danh mục đang được dùng trong giao dịch");

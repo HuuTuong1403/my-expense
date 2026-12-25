@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { fail, ok, requireUserId } from "@/lib/session";
 import { serializeDoc, serializeMany } from "@/lib/serialize";
 import { Wallet } from "@/models/wallet";
+import { RecurringRule } from "@/models/recurring-rule";
 import { Transaction } from "@/models/transaction";
 import {
   transferSchema,
@@ -103,6 +104,12 @@ export async function updateWalletAction(input: unknown) {
 
 export async function archiveWalletAction(id: string) {
   const userId = await requireUserId();
+  const rules = await RecurringRule.countDocuments({ userId, walletId: id });
+  if (rules > 0) {
+    return fail(
+      `Ví đang dùng cho ${rules} khoản định kỳ. Hãy đổi ví hoặc xóa các khoản đó trước.`,
+    );
+  }
   const used = await Transaction.exists({
     userId,
     $or: [{ walletId: id }, { fromWalletId: id }, { toWalletId: id }],

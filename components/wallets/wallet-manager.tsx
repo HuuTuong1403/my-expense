@@ -104,7 +104,7 @@ export function WalletManager() {
           if (!deleting) return;
           const result = await archiveWalletAction(deleting.id);
           if (!result.success) {
-            toast.error("Không cập nhật được ví");
+            toast.error(result.error);
             return;
           }
           toast.success("Đã cập nhật ví");

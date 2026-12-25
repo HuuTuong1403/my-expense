@@ -88,6 +88,35 @@ export interface TransactionClient {
   updatedAt: string;
 }
 
+export interface RecurringRuleClient {
+  id: string;
+  name: string;
+  type: CategoryKind;
+  amount: number;
+  walletId: string;
+  categoryId: string;
+  frequency: RecurringFrequency;
+  startDate: string;
+  nextDate: string;
+  mode: RecurringMode;
+  status: RecurringStatus;
+  issue: RecurringIssue;
+  walletName?: string;
+  categoryName?: string;
+  categoryIcon?: string;
+  categoryColor?: string;
+  /** Due periods waiting for confirmation. */
+  pendingCount: number;
+}
+
+export interface RecurringOverview {
+  /** Vietnam calendar day on the server, YYYY-MM-DD. */
+  today: string;
+  rules: RecurringRuleClient[];
+  monthlyIncome: number;
+  monthlyExpense: number;
+}
+
 export interface BudgetClient {
   id: string;
   userId: string;
