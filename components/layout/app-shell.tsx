@@ -9,6 +9,8 @@ import {
   type TransactionPrefill,
 } from "@/components/layout/add-transaction-context";
 import { BottomNav, hasBottomNav } from "@/components/layout/bottom-nav";
+// Listens for the install offer from the moment the app opens.
+import "@/components/layout/install-prompt";
 import { NavLinks } from "@/components/layout/nav-links";
 import { RecurringRunner } from "@/components/recurring/recurring-runner";
 import { TransactionDialog } from "@/components/transactions/transaction-dialog";

@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { listSavingsAccountsAction } from "@/actions/savings";
+import { InstallCard } from "@/components/layout/install-card";
 import { PageHeader } from "@/components/layout/page-header";
 import { useRecurringOverview } from "@/components/recurring/use-recurring-action";
 import { SectionTitle } from "@/components/section-title";
@@ -85,6 +86,7 @@ export function MoreView() {
           detail="Giao diện, đăng nhập sinh trắc học"
         />
       </Card>
+      <InstallCard />
       <ExcelDialog open={excelOpen} onOpenChange={setExcelOpen} />
     </div>
   );

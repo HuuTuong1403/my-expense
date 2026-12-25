@@ -17,6 +17,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Sổ thu chi cá nhân",
   description: "Quản lý thu chi, ví, ngân sách và báo cáo tài chính cá nhân",
+  appleWebApp: { capable: true, title: "Sổ thu chi" },
 };
 
 export const viewport: Viewport = {
