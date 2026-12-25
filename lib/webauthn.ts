@@ -10,16 +10,9 @@ import type {
 } from "@simplewebauthn/server";
 import crypto from "crypto";
 import { User } from "@/models/user";
+import type { RelyingParty } from "@/lib/webauthn-rp";
 
-function getRp() {
-  const origin = process.env.AUTH_URL ?? "http://localhost:3000";
-  const url = new URL(origin);
-  return {
-    rpName: "Sổ thu chi cá nhân",
-    rpID: url.hostname,
-    origin,
-  };
-}
+const RP_NAME = "Sổ thu chi cá nhân";
 
 function toUint8(base64: string) {
   return new Uint8Array(Buffer.from(base64, "base64"));
@@ -29,14 +22,13 @@ function fromUint8(value: Uint8Array) {
   return Buffer.from(value).toString("base64");
 }
 
-export async function getRegistrationOptions(userId: string) {
+export async function getRegistrationOptions(userId: string, { rpID }: RelyingParty) {
   const user = await User.findById(userId);
   if (!user) {
     throw new Error("USER_NOT_FOUND");
   }
-  const { rpName, rpID } = getRp();
   const options = await generateRegistrationOptions({
-    rpName,
+    rpName: RP_NAME,
     rpID,
     userName: user.email,
     userDisplayName: user.name,
@@ -58,12 +50,15 @@ export async function getRegistrationOptions(userId: string) {
   return options;
 }
 
-export async function verifyRegistration(userId: string, response: RegistrationResponseJSON) {
+export async function verifyRegistration(
+  userId: string,
+  response: RegistrationResponseJSON,
+  { rpID, origin }: RelyingParty,
+) {
   const user = await User.findById(userId);
   if (!user?.webauthnChallenge) {
     throw new Error("NO_CHALLENGE");
   }
-  const { rpID, origin } = getRp();
   const verification = await verifyRegistrationResponse({
     response,
     expectedChallenge: user.webauthnChallenge,
@@ -89,12 +84,11 @@ export async function verifyRegistration(userId: string, response: RegistrationR
   return true;
 }
 
-export async function getAuthenticationOptions(email: string) {
+export async function getAuthenticationOptions(email: string, { rpID }: RelyingParty) {
   const user = await User.findOne({ email: email.toLowerCase() });
   if (!user || user.webauthnCredentials.length === 0) {
     throw new Error("NO_CREDENTIAL");
   }
-  const { rpID } = getRp();
   const options = await generateAuthenticationOptions({
     rpID,
     userVerification: "preferred",
@@ -109,7 +103,11 @@ export async function getAuthenticationOptions(email: string) {
   return options;
 }
 
-export async function verifyAuthentication(email: string, response: AuthenticationResponseJSON) {
+export async function verifyAuthentication(
+  email: string,
+  response: AuthenticationResponseJSON,
+  { rpID, origin }: RelyingParty,
+) {
   const user = await User.findOne({ email: email.toLowerCase() });
   if (!user?.webauthnChallenge) {
     throw new Error("NO_CHALLENGE");
@@ -118,7 +116,6 @@ export async function verifyAuthentication(email: string, response: Authenticati
   if (!cred) {
     throw new Error("UNKNOWN_CREDENTIAL");
   }
-  const { rpID, origin } = getRp();
   const verification = await verifyAuthenticationResponse({
     response,
     expectedChallenge: user.webauthnChallenge,
