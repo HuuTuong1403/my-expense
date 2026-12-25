@@ -13,6 +13,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { RecurringConfirmDialog } from "@/components/recurring/recurring-confirm-dialog";
 import { RecurringDialog } from "@/components/recurring/recurring-dialog";
 import {
+  recordedMessage,
   useRecurringAction,
   useRecurringOverview,
 } from "@/components/recurring/use-recurring-action";
@@ -178,7 +179,7 @@ export function RecurringManager() {
                   onClick={() =>
                     run(
                       () => confirmRecurringAction({ id: rule.id, date: rule.nextDate }),
-                      `Đã ghi ${rule.name}`,
+                      recordedMessage(rule),
                     )
                   }
                 >

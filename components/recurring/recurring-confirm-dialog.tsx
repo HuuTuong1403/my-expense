@@ -4,7 +4,7 @@ import { useState } from "react";
 import { confirmRecurringAction } from "@/actions/recurring";
 import { AmountInput, parseAmountInput } from "@/components/amount-input";
 import { DatePicker } from "@/components/date-picker";
-import { useRecurringAction } from "@/components/recurring/use-recurring-action";
+import { recordedMessage, useRecurringAction } from "@/components/recurring/use-recurring-action";
 import { Field, isNestedOverlay } from "@/components/transactions/transaction-single-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -76,7 +76,7 @@ function ConfirmForm({
           amount: parseAmountInput(amount),
           occurredDate,
         }),
-      `Đã ghi ${rule.name}`,
+      recordedMessage(rule),
     );
     if (saved) {
       onClose();

@@ -4,6 +4,9 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { listRecurringAction } from "@/actions/recurring";
+import { keyToLocalDate } from "@/lib/date-range";
+import { formatDate } from "@/lib/format";
+import type { RecurringRuleClient } from "@/types";
 
 export const RECURRING_QUERY_KEY = ["recurring"];
 
@@ -12,6 +15,11 @@ export function useRecurringOverview() {
     queryKey: RECURRING_QUERY_KEY,
     queryFn: async () => (await listRecurringAction()).data,
   });
+}
+
+/** Names the period, so confirming several in a row is not mistaken for a failed tap. */
+export function recordedMessage(rule: RecurringRuleClient): string {
+  return `Đã ghi ${rule.name}, kỳ ${formatDate(keyToLocalDate(rule.nextDate))}`;
 }
 
 type Result<T> = { success: true; data?: T } | { success: false; error: string };

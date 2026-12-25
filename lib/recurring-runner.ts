@@ -5,7 +5,7 @@ import { Category } from "@/models/category";
 import { RecurringRule, type IRecurringRule } from "@/models/recurring-rule";
 import { Transaction } from "@/models/transaction";
 import { Wallet } from "@/models/wallet";
-import type { RecurringIssue } from "@/types";
+import type { RecurringIssue, RecurringMode } from "@/types";
 
 export type RuleDoc = IRecurringRule & { _id: mongoose.Types.ObjectId };
 export type RecordResult = "created" | "already-done";
@@ -31,30 +31,50 @@ export async function findRuleIssue(rule: RuleDoc): Promise<RecurringIssue> {
 /**
  * Moves the rule past `date` only if that period is still pending. Whoever
  * matches owns the period, so parallel runs cannot handle it twice.
+ *
+ * Returns the rule as stored now: the caller's copy may predate an edit. An
+ * edit landing between the read and the write aborts the transaction, which
+ * then retries with the new values.
  */
 async function claimOccurrence(
-  rule: RuleDoc,
+  rule: Pick<RuleDoc, "_id" | "userId">,
   date: string,
-  session?: mongoose.ClientSession,
-): Promise<boolean> {
+  session: mongoose.ClientSession,
+  mode?: RecurringMode,
+): Promise<RuleDoc | null> {
+  const pending = {
+    _id: rule._id,
+    userId: rule.userId,
+    status: "active" as const,
+    nextDate: date,
+    ...(mode ? { mode } : {}),
+  };
+  const current = (await RecurringRule.findOne(pending)
+    .session(session)
+    .lean()) as unknown as RuleDoc | null;
+  if (!current) {
+    return null;
+  }
   const claimed = await RecurringRule.updateOne(
-    { _id: rule._id, userId: rule.userId, status: "active", nextDate: date },
-    { $set: { nextDate: nextAfter(rule.startDate, rule.frequency, date) } },
+    pending,
+    { $set: { nextDate: nextAfter(current.startDate, current.frequency, date) } },
     { session },
   );
-  return claimed.matchedCount > 0;
+  return claimed.matchedCount > 0 ? current : null;
 }
 
+/** Pass `mode` to record only while the rule still has that mode. */
 export async function recordOccurrence(
-  rule: RuleDoc,
+  { _id, userId }: Pick<RuleDoc, "_id" | "userId">,
   date: string,
-  overrides: { amount?: number; occurredAt?: Date } = {},
+  options: { amount?: number; occurredAt?: Date; mode?: RecurringMode } = {},
 ): Promise<RecordResult> {
-  const amount = overrides.amount ?? rule.amount;
   return withMongoTransaction<RecordResult>(async (session) => {
-    if (!(await claimOccurrence(rule, date, session))) {
+    const rule = await claimOccurrence({ _id, userId }, date, session, options.mode);
+    if (!rule) {
       return "already-done";
     }
+    const amount = options.amount ?? rule.amount;
     await Transaction.create(
       [
         {
@@ -63,7 +83,7 @@ export async function recordOccurrence(
           amount,
           walletId: rule.walletId,
           categoryId: rule.categoryId,
-          occurredAt: overrides.occurredAt ?? occurredAtOf(date),
+          occurredAt: options.occurredAt ?? occurredAtOf(date),
           note: rule.name,
           recurringId: rule._id,
           recurringDate: date,
@@ -82,10 +102,12 @@ export async function recordOccurrence(
 }
 
 export async function skipOccurrence(
-  rule: RuleDoc,
+  rule: Pick<RuleDoc, "_id" | "userId">,
   date: string,
 ): Promise<"skipped" | "already-done"> {
-  return (await claimOccurrence(rule, date)) ? "skipped" : "already-done";
+  return withMongoTransaction(async (session) =>
+    (await claimOccurrence(rule, date, session)) ? "skipped" : "already-done",
+  );
 }
 
 /**
@@ -117,7 +139,15 @@ export async function runDueRules(options: {
       const issue = await findRuleIssue(rule);
       if (issue) {
         const paused = await RecurringRule.updateOne(
-          { _id: rule._id, status: "active", nextDate: rule.nextDate },
+          {
+            _id: rule._id,
+            status: "active",
+            nextDate: rule.nextDate,
+            // Not when an edit has just replaced what was broken.
+            type: rule.type,
+            walletId: rule.walletId,
+            categoryId: rule.categoryId,
+          },
           { $set: { status: "paused", issue } },
         );
         summary.paused += paused.modifiedCount;
@@ -127,7 +157,7 @@ export async function runDueRules(options: {
         if (Date.now() >= deadline) {
           break;
         }
-        if ((await recordOccurrence(rule, date)) === "already-done") {
+        if ((await recordOccurrence(rule, date, { mode: "auto" })) === "already-done") {
           break;
         }
         summary.created += 1;

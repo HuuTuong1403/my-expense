@@ -6,12 +6,14 @@ import { confirmRecurringAction } from "@/actions/recurring";
 import { AppIcon } from "@/components/app-icon";
 import { RecurringConfirmDialog } from "@/components/recurring/recurring-confirm-dialog";
 import {
+  recordedMessage,
   useRecurringAction,
   useRecurringOverview,
 } from "@/components/recurring/use-recurring-action";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { formatVnd } from "@/lib/format";
+import { keyToLocalDate } from "@/lib/date-range";
+import { formatDate, formatVnd } from "@/lib/format";
 import type { RecurringRuleClient } from "@/types";
 
 /** The oldest period waiting for confirmation, on the dashboard. */
@@ -45,7 +47,11 @@ export function RecurringPendingCard() {
             <span className="min-w-0">
               <span className="block truncate font-medium">{rule.name}</span>
               <span className="block text-xs text-muted-foreground">
-                Đến hạn · {formatVnd(rule.amount)} · {rule.walletName}
+                {formatVnd(rule.amount)} · {rule.walletName}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                Đến hạn {formatDate(keyToLocalDate(rule.nextDate))}
+                {rule.pendingCount > 1 ? ` · Còn ${rule.pendingCount} kỳ` : ""}
               </span>
             </span>
           </button>
@@ -55,7 +61,7 @@ export function RecurringPendingCard() {
             onClick={() =>
               run(
                 () => confirmRecurringAction({ id: rule.id, date: rule.nextDate }),
-                `Đã ghi ${rule.name}`,
+                recordedMessage(rule),
               )
             }
           >

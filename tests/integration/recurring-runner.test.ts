@@ -142,6 +142,48 @@ describe("runDueRules", () => {
   });
 });
 
+describe("a rule edited while a run is in progress", () => {
+  /** Applies the edit after the run has loaded the rule, before it records. */
+  function editDuringRun(rule: { _id: unknown }, change: Record<string, unknown>) {
+    const original = Category.exists.bind(Category);
+    vi.spyOn(Category, "exists").mockImplementationOnce(((filter: object) =>
+      RecurringRule.updateOne({ _id: rule._id }, { $set: change }).then(() =>
+        original(filter),
+      )) as unknown as typeof Category.exists);
+  }
+
+  it("records the new amount", async () => {
+    const rule = await createRule(owner, { startDate: "2026-12-01", nextDate: "2026-12-01" });
+    editDuringRun(rule, { amount: 500_000 });
+    await run();
+    expect((await recorded()).map((row) => row.amount)).toEqual([500_000]);
+    expect(await balanceOf(owner.walletId)).toBe(9_500_000);
+  });
+
+  it("records nothing once it only reminds", async () => {
+    const rule = await createRule(owner);
+    editDuringRun(rule, { mode: "confirm" });
+    expect((await run()).created).toBe(0);
+    expect(await recorded()).toHaveLength(0);
+  });
+
+  it("follows the new frequency", async () => {
+    const rule = await createRule(owner, { startDate: "2026-12-25", nextDate: "2026-12-25" });
+    editDuringRun(rule, { frequency: "week" });
+    await run();
+    expect((await reloadRule(rule._id)).nextDate).toBe("2027-01-01");
+  });
+
+  it("does not pause a rule whose wallet was just replaced", async () => {
+    const other = await Wallet.create({ userId: owner.userId, name: "Mới", type: "cash" });
+    await Wallet.updateOne({ _id: owner.walletId }, { isArchived: true });
+    const rule = await createRule(owner);
+    editDuringRun(rule, { walletId: other._id });
+    expect((await run()).paused).toBe(0);
+    expect(await reloadRule(rule._id)).toMatchObject({ status: "active", issue: null });
+  });
+});
+
 describe("recordOccurrence", () => {
   it("rolls back when the balance update fails", async () => {
     const rule = await createRule(owner);
@@ -179,5 +221,12 @@ describe("skipOccurrence", () => {
     expect(await skipOccurrence(rule, "2026-10-01")).toBe("already-done");
     expect((await reloadRule(rule._id)).nextDate).toBe("2026-11-01");
     expect(await recorded()).toHaveLength(0);
+  });
+
+  it("follows a frequency changed after the rule was loaded", async () => {
+    const rule = await createRule(owner, { mode: "confirm" });
+    await RecurringRule.updateOne({ _id: rule._id }, { frequency: "week" });
+    await skipOccurrence(rule, "2026-10-01");
+    expect((await reloadRule(rule._id)).nextDate).toBe("2026-10-08");
   });
 });
