@@ -98,3 +98,17 @@ export const PERIOD_LABEL: Record<string, string> = {
   custom: "Khoảng ngày tự chọn",
   all: "Toàn bộ thời gian",
 };
+
+/** "Hôm nay, 25/12", "Thứ Năm, 24/12", "Thứ Hai, 05/01/2025" when not this year. */
+export function formatDayLabel(dateKey: string, today?: string): string {
+  const [year, month, day] = dateKey.split("-");
+  const sameYear = today === undefined || today.startsWith(year);
+  const date = `${day}/${month}${sameYear ? "" : `/${year}`}`;
+  if (dateKey === today) {
+    return `Hôm nay, ${date}`;
+  }
+  const weekday = WEEKDAYS[new Date(`${dateKey}T00:00:00Z`).getUTCDay()];
+  return `${weekday}, ${date}`;
+}
+
+const WEEKDAYS = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];

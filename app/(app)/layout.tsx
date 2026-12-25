@@ -18,11 +18,11 @@ export default async function AppLayout({
 
   await connectDB();
   await ensureUserDefaults(session.user.id);
-  const { totalAvailable, wallets } = await getWalletTotals();
+  const { wallets } = await getWalletTotals();
 
   return (
     <SelectedWalletProvider wallets={wallets}>
-      <AppShell totalAvailable={totalAvailable} userName={session.user.name}>
+      <AppShell userName={session.user.name}>
         {children}
       </AppShell>
     </SelectedWalletProvider>

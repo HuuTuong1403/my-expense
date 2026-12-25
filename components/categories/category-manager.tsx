@@ -18,11 +18,19 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { GripVertical, Plus } from "lucide-react";
+import { Ellipsis, GripVertical, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AppIcon } from "@/components/app-icon";
+import { CategoryIcon } from "@/components/category-icon";
+import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CategoryDialog } from "@/components/categories/category-dialog";
 import {
@@ -84,22 +92,27 @@ export function CategoryManager() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 md:space-y-5">
+      <PageHeader title="Danh mục" back>
+        <Button
+          variant="outline"
+          size="icon"
+          className="text-primary"
+          aria-label="Thêm danh mục"
+          onClick={() => {
+            setParentId(null);
+            setEditing(null);
+          }}
+        >
+          <Plus />
+        </Button>
+      </PageHeader>
       <Tabs value={kind} onValueChange={(value) => setKind(value as CategoryKind)}>
-        <TabsList>
+        <TabsList className="w-full md:w-80">
           <TabsTrigger value="expense">Chi tiêu</TabsTrigger>
           <TabsTrigger value="income">Thu nhập</TabsTrigger>
         </TabsList>
-        <TabsContent value={kind} className="space-y-3">
-          <Button
-            onClick={() => {
-              setParentId(null);
-              setEditing(null);
-            }}
-          >
-            <Plus className="size-4" />
-            Thêm danh mục
-          </Button>
+        <TabsContent value={kind} className="pt-2">
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={parents.map((item) => item.id)} strategy={verticalListSortingStrategy}>
               <div className="space-y-2">
@@ -183,44 +196,89 @@ function SortableCategory({
   return (
     <Card
       ref={setNodeRef}
-      className="p-3"
+      className="gap-0 p-2"
       style={{ transform: CSS.Transform.toString(transform), transition }}
     >
-      <div className="flex items-center gap-2">
-        <button type="button" className="text-muted-foreground" {...attributes} {...listeners}>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          aria-label={`Kéo để sắp xếp ${category.name}`}
+          className="flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground"
+          {...attributes} {...listeners}>
           <GripVertical className="size-4" />
         </button>
-        <span
-          className="flex size-8 items-center justify-center rounded-full"
-          style={{ backgroundColor: `${category.color}22`, color: category.color }}
+        <button
+          type="button"
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg text-left text-[0.9375rem] font-semibold"
+          onClick={() => onEdit(category)}
         >
-          <AppIcon name={category.icon} className="size-4" />
-        </span>
-        <button type="button" className="flex-1 text-left font-medium" onClick={() => onEdit(category)}>
-          {category.name}
+          <CategoryIcon icon={category.icon} color={category.color} />
+          <span className="truncate">{category.name}</span>
         </button>
-        <Button size="sm" variant="ghost" onClick={onAddChild}>
-          Thêm con
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => onDelete(category)}>
-          Xóa
-        </Button>
+        <CategoryMenu
+          name={category.name}
+          onEdit={() => onEdit(category)}
+          onAddChild={onAddChild}
+          onDelete={() => onDelete(category)}
+        />
       </div>
       {childrenItems.length > 0 ? (
-        <div className="mt-2 space-y-1 pl-10">
+        <div className="pt-1 pl-9">
           {childrenItems.map((child) => (
-            <div key={child.id} className="flex items-center gap-2 rounded-md px-2 py-1 hover:bg-muted">
-              <AppIcon name={child.icon} className="size-4" style={{ color: child.color }} />
-              <button type="button" className="flex-1 text-left text-sm" onClick={() => onEdit(child)}>
-                {child.name}
+            <div key={child.id} className="flex items-center">
+              <button
+                type="button"
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-3 text-left text-[0.9375rem] hover:bg-muted"
+                onClick={() => onEdit(child)}
+              >
+                <AppIcon name={child.icon} className="size-5" style={{ color: child.color }} />
+                <span className="truncate">{child.name}</span>
               </button>
-              <Button size="xs" variant="ghost" onClick={() => onDelete(child)}>
-                Xóa
-              </Button>
+              <CategoryMenu
+                name={child.name}
+                onEdit={() => onEdit(child)}
+                onDelete={() => onDelete(child)}
+              />
             </div>
           ))}
         </div>
       ) : null}
     </Card>
+  );
+}
+
+function CategoryMenu({
+  name,
+  onEdit,
+  onAddChild,
+  onDelete,
+}: {
+  name: string;
+  onEdit: () => void;
+  onAddChild?: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-muted-foreground"
+          aria-label={`Tùy chọn cho ${name}`}
+        >
+          <Ellipsis />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuItem onSelect={onEdit}>Sửa</DropdownMenuItem>
+        {onAddChild ? (
+          <DropdownMenuItem onSelect={onAddChild}>Thêm danh mục con</DropdownMenuItem>
+        ) : null}
+        <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+          Xóa
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

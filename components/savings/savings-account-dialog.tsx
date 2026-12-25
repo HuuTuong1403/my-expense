@@ -92,12 +92,12 @@ export function SavingsAccountDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Mở sổ tiết kiệm</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-3">
-          <div className="grid gap-1.5">
+        <div className="grid grid-cols-1 gap-3">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Tên sổ</Label>
             <Input
               value={name}
@@ -105,7 +105,7 @@ export function SavingsAccountDialog({
               placeholder="VD: Tiết kiệm 6 tháng"
             />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Ngân hàng</Label>
             <Input
               value={bankName}
@@ -114,7 +114,7 @@ export function SavingsAccountDialog({
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
+            <div className="grid grid-cols-1 gap-1.5">
               <Label>Lãi suất (%/năm)</Label>
               <Input
                 type="number"
@@ -124,7 +124,7 @@ export function SavingsAccountDialog({
                 onChange={(event) => setInterestRate(event.target.value)}
               />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid grid-cols-1 gap-1.5">
               <Label>Kỳ hạn (tháng)</Label>
               <Input
                 type="number"
@@ -135,15 +135,15 @@ export function SavingsAccountDialog({
               />
             </div>
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Ngày gửi</Label>
             <DatePicker value={startDate} onChange={setStartDate} />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Số tiền gửi ban đầu</Label>
             <AmountInput value={initialDeposit} onChange={setInitialDeposit} />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Ví nguồn {parseAmountInput(initialDeposit) > 0 ? "" : "(nếu gửi)"}</Label>
             <Select value={sourceWalletId} onValueChange={setSourceWalletId}>
               <SelectTrigger className="w-full">
@@ -158,7 +158,7 @@ export function SavingsAccountDialog({
               </SelectContent>
             </Select>
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Ghi chú</Label>
             <Input
               value={note}

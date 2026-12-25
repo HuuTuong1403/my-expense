@@ -67,8 +67,8 @@ export function TransferDialog({
         <DialogHeader>
           <DialogTitle>Chuyển tiền giữa các ví</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-3">
-          <div className="grid gap-1.5">
+        <div className="grid grid-cols-1 gap-3">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Ví nguồn</Label>
             <Select value={fromWalletId} onValueChange={setFromWalletId}>
               <SelectTrigger className="w-full">
@@ -83,7 +83,7 @@ export function TransferDialog({
               </SelectContent>
             </Select>
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Ví đích</Label>
             <Select value={toWalletId} onValueChange={setToWalletId}>
               <SelectTrigger className="w-full">
@@ -98,11 +98,11 @@ export function TransferDialog({
               </SelectContent>
             </Select>
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Số tiền</Label>
             <AmountInput value={amount} onChange={setAmount} />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Ghi chú</Label>
             <Input
               value={note}

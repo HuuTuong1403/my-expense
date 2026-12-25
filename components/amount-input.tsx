@@ -16,6 +16,8 @@ interface AmountInputProps {
   onBlur?: () => void;
   placeholder?: string;
   className?: string;
+  inputClassName?: string;
+  ariaLabel?: string;
   ref?: React.Ref<HTMLInputElement>;
   onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
 }
@@ -26,6 +28,8 @@ export function AmountInput({
   onBlur,
   placeholder = "0",
   className,
+  inputClassName,
+  ariaLabel,
   ref,
   onKeyDown,
 }: AmountInputProps) {
@@ -58,7 +62,8 @@ export function AmountInput({
         ref={ref}
         inputMode="text"
         autoComplete="off"
-        className={cn(isExpression && "pr-24")}
+        aria-label={ariaLabel}
+        className={cn(isExpression && "pr-24", inputClassName)}
         value={shown}
         placeholder={placeholder}
         aria-invalid={isExpression && result === null ? true : undefined}

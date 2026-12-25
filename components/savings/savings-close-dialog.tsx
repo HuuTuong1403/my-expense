@@ -99,7 +99,7 @@ export function SavingsCloseDialog({
         <DialogHeader>
           <DialogTitle>Tất toán — {account?.name}</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-3">
+        <div className="grid grid-cols-1 gap-3">
           <div className="rounded-lg border bg-muted/40 px-3 py-2 text-sm">
             <p>Gốc: {formatVnd(preview?.principal ?? account?.currentBalance ?? 0)}</p>
             <p>Lãi ước tính: {formatVnd(preview?.interest ?? 0)}</p>
@@ -110,7 +110,7 @@ export function SavingsCloseDialog({
               Tất toán trước hạn tính lãi theo số ngày thực gửi.
             </p>
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Ví nhận tiền</Label>
             <Select value={toWalletId} onValueChange={setToWalletId}>
               <SelectTrigger className="w-full">

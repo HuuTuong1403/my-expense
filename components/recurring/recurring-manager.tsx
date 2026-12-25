@@ -1,15 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { MoreVertical, Plus, Repeat } from "lucide-react";
+import { Ellipsis, Plus, Repeat } from "lucide-react";
 import {
   confirmRecurringAction,
   deleteRecurringAction,
   setRecurringStatusAction,
   skipRecurringAction,
 } from "@/actions/recurring";
-import { AppIcon } from "@/components/app-icon";
+import { CategoryIcon } from "@/components/category-icon";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { PageHeader } from "@/components/layout/page-header";
 import { RecurringConfirmDialog } from "@/components/recurring/recurring-confirm-dialog";
 import { RecurringDialog } from "@/components/recurring/recurring-dialog";
 import {
@@ -17,6 +18,8 @@ import {
   useRecurringAction,
   useRecurringOverview,
 } from "@/components/recurring/use-recurring-action";
+import { SectionTitle } from "@/components/section-title";
+import { SummaryStrip } from "@/components/summary-strip";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -41,7 +44,6 @@ const ISSUE_LABEL = {
   wallet: "Ví không còn dùng được",
   category: "Danh mục không còn dùng được",
 };
-const TOUCH = "h-11 md:h-8";
 
 export function RecurringManager() {
   const query = useRecurringOverview();
@@ -56,8 +58,9 @@ export function RecurringManager() {
   if (query.isError) {
     return (
       <div className="space-y-3">
+        <PageHeader title="Giao dịch định kỳ" back />
         <p className="text-sm text-muted-foreground">Không tải được khoản định kỳ.</p>
-        <Button variant="outline" className={TOUCH} onClick={() => query.refetch()}>
+        <Button variant="outline" onClick={() => query.refetch()}>
           Thử lại
         </Button>
       </div>
@@ -65,8 +68,9 @@ export function RecurringManager() {
   }
   if (!query.data) {
     return (
-      <div className="space-y-3">
-        <Skeleton className="h-20 w-full" />
+      <div className="space-y-4">
+        <PageHeader title="Giao dịch định kỳ" back />
+        <Skeleton className="h-16 w-full" />
         <Skeleton className="h-40 w-full" />
       </div>
     );
@@ -91,25 +95,23 @@ export function RecurringManager() {
         <Button
           variant="ghost"
           size="icon"
-          className="-mr-2 size-11 shrink-0 md:size-8"
+          className="-mr-2 shrink-0 text-muted-foreground"
           aria-label={`Tùy chọn cho ${rule.name}`}
         >
-          <MoreVertical className="size-4" />
+          <Ellipsis className="size-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuItem className="min-h-11 md:min-h-8" onSelect={() => edit(rule)}>
+        <DropdownMenuItem onSelect={() => edit(rule)}>
           Sửa
         </DropdownMenuItem>
         <DropdownMenuItem
-          className="min-h-11 md:min-h-8"
           disabled={pending}
           onSelect={() => setStatus(rule, rule.status === "active" ? "paused" : "active")}
         >
           {rule.status === "active" ? "Tạm dừng" : "Bật lại"}
         </DropdownMenuItem>
         <DropdownMenuItem
-          className="min-h-11 md:min-h-8"
           variant="destructive"
           onSelect={() => setDeleting(rule)}
         >
@@ -120,11 +122,18 @@ export function RecurringManager() {
   );
 
   return (
-    <div className="space-y-4">
-      <Button className={TOUCH} onClick={() => edit(null)}>
-        <Plus className="size-4" />
-        Thêm khoản định kỳ
-      </Button>
+    <div className="space-y-4 md:space-y-5">
+      <PageHeader title="Giao dịch định kỳ" back>
+        <Button
+          variant="outline"
+          size="icon"
+          className="text-primary"
+          aria-label="Thêm khoản định kỳ"
+          onClick={() => edit(null)}
+        >
+          <Plus />
+        </Button>
+      </PageHeader>
 
       {rules.length === 0 ? (
         <Card>
@@ -134,21 +143,24 @@ export function RecurringManager() {
             <p className="text-sm text-muted-foreground">
               Thêm tiền nhà, internet, lương để ứng dụng tự ghi đúng ngày.
             </p>
+            <Button className="mt-2" onClick={() => edit(null)}>
+              Thêm khoản đầu tiên
+            </Button>
           </CardContent>
         </Card>
       ) : (
-        <Card>
-          <CardContent className="grid grid-cols-2 gap-3">
-            <Total label="Chi cố định mỗi tháng" amount={monthlyExpense} className="text-rose-600" />
-            <Total label="Thu cố định mỗi tháng" amount={monthlyIncome} className="text-emerald-600" />
-          </CardContent>
-        </Card>
+        <SummaryStrip
+          items={[
+            { label: "Chi cố định mỗi tháng", amount: monthlyExpense, tone: "expense" },
+            { label: "Thu cố định mỗi tháng", amount: monthlyIncome, tone: "income" },
+          ]}
+        />
       )}
 
       {waiting.length > 0 ? (
         <Section title="Chờ xác nhận">
           {waiting.map((rule) => (
-            <div key={rule.id} className="space-y-3 py-3 first:pt-0 last:pb-0">
+            <div key={rule.id} className="space-y-3 py-3">
               <RuleRow
                 rule={rule}
                 detail={[
@@ -161,8 +173,7 @@ export function RecurringManager() {
               />
               <div className="grid grid-cols-2 gap-2">
                 <Button
-                  variant="outline"
-                  className={TOUCH}
+                  variant="secondary"
                   disabled={pending}
                   onClick={() =>
                     run(
@@ -174,7 +185,6 @@ export function RecurringManager() {
                   Bỏ qua
                 </Button>
                 <Button
-                  className={TOUCH}
                   disabled={pending}
                   onClick={() =>
                     run(
@@ -194,7 +204,7 @@ export function RecurringManager() {
       {upcoming.length > 0 ? (
         <Section title="Sắp tới">
           {upcoming.map((rule) => (
-            <div key={rule.id} className="py-3 first:pt-0 last:pb-0">
+            <div key={rule.id} className="py-2.5">
               <RuleRow
                 rule={rule}
                 detail={[
@@ -212,7 +222,7 @@ export function RecurringManager() {
       {paused.length > 0 ? (
         <Section title="Tạm dừng">
           {paused.map((rule) => (
-            <div key={rule.id} className="space-y-3 py-3 first:pt-0 last:pb-0">
+            <div key={rule.id} className="space-y-3 py-3">
               <RuleRow
                 rule={rule}
                 detail={[FREQUENCY_LABEL[rule.frequency], MODE_LABEL[rule.mode]]}
@@ -225,7 +235,6 @@ export function RecurringManager() {
                 </p>
                 <Button
                   variant="outline"
-                  className={TOUCH}
                   disabled={pending}
                   onClick={() => (rule.issue ? edit(rule) : setStatus(rule, "active"))}
                 >
@@ -269,21 +278,12 @@ export function RecurringManager() {
   );
 }
 
-function Total({ label, amount, className }: { label: string; amount: number; className: string }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("text-base font-semibold break-words", className)}>{formatVnd(amount)}</p>
-    </div>
-  );
-}
-
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-2">
-      <h2 className="text-sm font-semibold">{title}</h2>
-      <Card>
-        <CardContent className="divide-y">{children}</CardContent>
+    <section className="space-y-3">
+      <SectionTitle title={title} />
+      <Card className="py-1">
+        <CardContent>{children}</CardContent>
       </Card>
     </section>
   );
@@ -300,7 +300,6 @@ function RuleRow({
   onClick: () => void;
   actions: React.ReactNode;
 }) {
-  const color = rule.categoryColor ?? "#64748b";
   return (
     <div className="flex items-center gap-1">
       <button
@@ -308,22 +307,19 @@ function RuleRow({
         onClick={onClick}
         className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg text-left"
       >
-        <span
-          className="flex size-10 shrink-0 items-center justify-center rounded-full"
-          style={{ color, backgroundColor: `${color}22` }}
-        >
-          <AppIcon name={rule.categoryIcon ?? "MdCategory"} className="size-5" />
-        </span>
+        <CategoryIcon icon={rule.categoryIcon} color={rule.categoryColor} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{rule.name}</span>
-          <span className="block text-xs text-muted-foreground">
+          <span className="block truncate text-[0.9375rem] leading-[1.375rem] font-semibold">
+            {rule.name}
+          </span>
+          <span className="block text-[0.8125rem] leading-[1.125rem] font-medium text-muted-foreground">
             {detail.filter(Boolean).join(" · ")}
           </span>
         </span>
         <span
           className={cn(
-            "shrink-0 font-semibold",
-            rule.type === "income" ? "text-emerald-600" : "text-rose-600",
+            "shrink-0 text-[0.9375rem] font-semibold",
+            rule.type === "income" ? "text-income" : "text-expense",
           )}
         >
           {rule.type === "income" ? "+" : "-"}

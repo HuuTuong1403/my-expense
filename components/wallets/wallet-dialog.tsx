@@ -83,20 +83,19 @@ export function WalletDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[90dvh] overflow-y-auto"
       >
         <DialogHeader>
           <DialogTitle>{wallet ? "Sửa ví" : "Thêm ví"}</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-3">
-          <div className="grid gap-1.5">
+        <div className="grid grid-cols-1 gap-3">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Tên ví</Label>
             <Input
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Loại</Label>
             <Select
               value={type}
@@ -120,7 +119,7 @@ export function WalletDialog({
               </SelectContent>
             </Select>
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Số dư ban đầu</Label>
             <AmountInput value={initialBalance} onChange={setInitialBalance} />
           </div>

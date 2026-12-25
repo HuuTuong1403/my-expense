@@ -1,0 +1,124 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import {
+  ChartPie,
+  ChevronRight,
+  FileSpreadsheet,
+  Landmark,
+  Repeat,
+  Settings,
+  Tags,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import { listSavingsAccountsAction } from "@/actions/savings";
+import { PageHeader } from "@/components/layout/page-header";
+import { useRecurringOverview } from "@/components/recurring/use-recurring-action";
+import { SectionTitle } from "@/components/section-title";
+import { ExcelDialog } from "@/components/transactions/excel-dialog";
+import { Card } from "@/components/ui/card";
+import { useSelectedWallet } from "@/components/wallets/selected-wallet-context";
+
+export function MoreView() {
+  const { wallets } = useSelectedWallet();
+  const recurring = useRecurringOverview();
+  const savings = useQuery({
+    queryKey: ["savings-accounts"],
+    queryFn: async () => {
+      const result = await listSavingsAccountsAction();
+      if (!result.success || !result.data) {
+        throw new Error("Không tải được sổ tiết kiệm");
+      }
+      return result.data;
+    },
+  });
+  const [excelOpen, setExcelOpen] = useState(false);
+
+  const openAccounts =
+    savings.data?.items.filter((account) => account.status === "active").length ?? 0;
+  const waiting = recurring.data?.rules.filter((rule) => rule.pendingCount > 0).length ?? 0;
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Thêm" />
+      <SectionTitle title="Quản lý tiền" />
+      <Card className="gap-0 py-1">
+        <MoreRow href="/wallets" icon={Wallet} label="Ví" detail={`${wallets.length} ví`} />
+        <MoreRow
+          href="/savings"
+          icon={Landmark}
+          label="Sổ tiết kiệm"
+          detail={openAccounts > 0 ? `${openAccounts} sổ đang gửi` : undefined}
+        />
+        <MoreRow
+          href="/recurring"
+          icon={Repeat}
+          label="Giao dịch định kỳ"
+          detail={waiting > 0 ? `${waiting} khoản chờ xác nhận` : undefined}
+        />
+        <MoreRow href="/reports" icon={ChartPie} label="Báo cáo" />
+      </Card>
+      <SectionTitle title="Thiết lập" />
+      <Card className="gap-0 py-1">
+        <MoreRow href="/categories" icon={Tags} label="Danh mục" />
+        <MoreRow
+          icon={FileSpreadsheet}
+          label="Nhập / xuất Excel"
+          onClick={() => setExcelOpen(true)}
+        />
+        <MoreRow
+          href="/settings"
+          icon={Settings}
+          label="Cài đặt"
+          detail="Giao diện, đăng nhập sinh trắc học"
+        />
+      </Card>
+      <ExcelDialog open={excelOpen} onOpenChange={setExcelOpen} />
+    </div>
+  );
+}
+
+function MoreRow({
+  href,
+  onClick,
+  icon: Icon,
+  label,
+  detail,
+}: {
+  href?: string;
+  onClick?: () => void;
+  icon: LucideIcon;
+  label: string;
+  detail?: string;
+}) {
+  const className =
+    "flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset";
+  const content = (
+    <>
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+        <Icon className="size-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[0.9375rem] leading-[1.375rem] font-semibold">{label}</span>
+        {detail ? (
+          <span className="block text-[0.8125rem] leading-[1.125rem] font-medium text-muted-foreground">
+            {detail}
+          </span>
+        ) : null}
+      </span>
+      <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+    </>
+  );
+  return href ? (
+    <Link href={href} className={className}>
+      {content}
+    </Link>
+  ) : (
+    <button type="button" className={className} onClick={onClick}>
+      {content}
+    </button>
+  );
+}

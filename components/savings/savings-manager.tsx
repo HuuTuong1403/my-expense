@@ -15,6 +15,8 @@ import { SavingsDepositDialog } from "@/components/savings/savings-deposit-dialo
 import { SavingsWithdrawDialog } from "@/components/savings/savings-withdraw-dialog";
 import { SavingsCloseDialog } from "@/components/savings/savings-close-dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { HeroTotal } from "@/components/hero-total";
+import { PageHeader } from "@/components/layout/page-header";
 import {
   deleteSavingsAccountAction,
   listSavingsAccountsAction,
@@ -97,22 +99,21 @@ export function SavingsManager() {
   const totalPrincipal = query.data?.totalPrincipal ?? 0;
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>Tổng gốc đang gửi</CardTitle>
-        </CardHeader>
-        <CardContent className="text-2xl font-semibold">
-          {formatVnd(totalPrincipal)}
-        </CardContent>
-      </Card>
+    <div className="space-y-4 md:space-y-5">
+      <PageHeader title="Sổ tiết kiệm" back>
+        <Button
+          variant="outline"
+          size="icon"
+          className="text-primary"
+          aria-label="Mở sổ mới"
+          onClick={() => setCreateOpen(true)}
+        >
+          <Plus />
+        </Button>
+      </PageHeader>
+      <HeroTotal label="Tổng gốc đang gửi" amount={totalPrincipal} />
 
-      <Button onClick={() => setCreateOpen(true)}>
-        <Plus className="size-4" />
-        Mở sổ mới
-      </Button>
-
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {items.map((account) => {
           const progress = termProgress(account);
           const matured =
@@ -121,7 +122,7 @@ export function SavingsManager() {
           return (
             <Card key={account.id}>
               <CardHeader className="flex flex-row items-start gap-3 space-y-0">
-                <div className="flex size-10 items-center justify-center rounded-full bg-teal-500/15 text-teal-700">
+                <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
                   <Landmark className="size-5" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -161,7 +162,7 @@ export function SavingsManager() {
                     <p className="text-xs text-muted-foreground">
                       Lãi dự kiến (đáo hạn)
                     </p>
-                    <p className="font-medium text-emerald-600">
+                    <p className="font-medium text-income">
                       {formatVnd(account.expectedInterest)}
                     </p>
                   </div>
@@ -186,7 +187,7 @@ export function SavingsManager() {
                   <div className="h-2 overflow-hidden rounded-full bg-muted">
                     <div
                       className={cn(
-                        "h-full rounded-full bg-teal-600 transition-all",
+                        "h-full rounded-full bg-primary transition-all",
                         account.status === "closed" && "bg-muted-foreground",
                       )}
                       style={{
@@ -229,7 +230,7 @@ export function SavingsManager() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="ml-auto text-destructive"
+                    className="ml-auto text-expense"
                     disabled={deletingId === account.id}
                     onClick={() => void requestDelete(account)}
                   >
@@ -244,9 +245,13 @@ export function SavingsManager() {
       </div>
 
       {items.length === 0 && !query.isLoading ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">
-          Chưa có sổ tiết kiệm. Bấm “Mở sổ mới” để bắt đầu.
-        </p>
+        <Card className="items-center gap-2 px-4 py-8 text-center">
+          <Landmark className="size-8 text-muted-foreground" />
+          <p className="font-semibold">Chưa có sổ tiết kiệm</p>
+          <Button className="mt-2" onClick={() => setCreateOpen(true)}>
+            Mở sổ mới
+          </Button>
+        </Card>
       ) : null}
 
       <SavingsAccountDialog open={createOpen} onOpenChange={setCreateOpen} />

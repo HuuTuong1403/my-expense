@@ -1,80 +1,88 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { CalendarDays, Download, FileSpreadsheet, List, Paperclip, Pencil, Repeat, Trash2, Upload } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AppIcon } from "@/components/app-icon";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { ReceiptViewer } from "@/components/receipt-viewer";
-import { TransactionDialog } from "@/components/transactions/transaction-dialog";
-import { TransactionBulkEditDialog } from "@/components/transactions/transaction-bulk-edit-dialog";
 import {
-  TransactionFilters,
-  type TransactionFilterState,
-} from "@/components/transactions/transaction-filters";
-import { ImportDialog } from "@/components/transactions/import-dialog";
-import { TransactionCalendar } from "@/components/transactions/transaction-calendar";
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { format } from "date-fns";
+import { CalendarDays, Ellipsis, List, Search, SlidersHorizontal, X } from "lucide-react";
+import { toast } from "sonner";
+import { listCategories } from "@/actions/categories";
 import {
   deleteTransactionsAction,
   getTransactionTotalsAction,
   listTransactionIdsByDayAction,
   listTransactionsAction,
 } from "@/actions/transactions";
-import { listCategories } from "@/actions/categories";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DateRangePicker } from "@/components/date-range-picker";
+import { PageHeader } from "@/components/layout/page-header";
+import { PeriodChip } from "@/components/period-chip";
+import { ReceiptViewer } from "@/components/receipt-viewer";
+import { sectionLinkClass } from "@/components/section-title";
+import { SummaryStrip } from "@/components/summary-strip";
+import { ImportDialog } from "@/components/transactions/import-dialog";
+import { TransactionBulkEditDialog } from "@/components/transactions/transaction-bulk-edit-dialog";
+import { TransactionCalendar } from "@/components/transactions/transaction-calendar";
+import { TransactionDialog } from "@/components/transactions/transaction-dialog";
+import {
+  DEFAULT_FILTER,
+  TransactionFilters,
+  hiddenFilterCount,
+  type TransactionFilterState,
+} from "@/components/transactions/transaction-filters";
+import { TransactionRow } from "@/components/transactions/transaction-row";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { useSelectedWallet } from "@/components/wallets/selected-wallet-context";
+import { WalletSwitcher } from "@/components/wallets/wallet-switcher";
 import { useDebounce } from "@/hooks/use-debounce";
-import { formatTime, formatVnd, formatWeekdayDate, TRANSACTION_TYPE_LABEL } from "@/lib/format";
 import { toVnDateKey } from "@/lib/date-range";
-import { cn } from "@/lib/utils";
+import { formatDayLabel, formatVnd } from "@/lib/format";
 import type { ReceiptImage } from "@/lib/receipt-image";
+import { cn } from "@/lib/utils";
 import type { TransactionClient } from "@/types";
-
-const DEFAULT_FILTER: TransactionFilterState = {
-  period: "this-month",
-  keyword: "",
-  categoryIds: [],
-};
 
 interface DayGroup {
   dateKey: string;
   items: TransactionClient[];
-  income: number;
-  expense: number;
+  /** Thu − chi of the day. */
+  net: number;
 }
 
 function groupByDay(items: TransactionClient[]): DayGroup[] {
-  const groups: DayGroup[] = [];
-  const index = new Map<string, DayGroup>();
+  const groups = new Map<string, DayGroup>();
   for (const item of items) {
     const dateKey = toVnDateKey(item.occurredAt);
-    let group = index.get(dateKey);
-    if (!group) {
-      group = { dateKey, items: [], income: 0, expense: 0 };
-      index.set(dateKey, group);
-      groups.push(group);
-    }
+    const group = groups.get(dateKey) ?? { dateKey, items: [], net: 0 };
+    groups.set(dateKey, group);
     group.items.push(item);
-    if (item.type === "income") {
-      group.income += item.amount;
-    }
-    if (item.type === "expense") {
-      group.expense += item.amount;
+    if (item.type !== "transfer") {
+      group.net += item.type === "income" ? item.amount : -item.amount;
     }
   }
-  return groups;
+  return [...groups.values()];
 }
 
-export function TransactionList() {
+export function TransactionList({ initialSearch = false }: { initialSearch?: boolean }) {
   const queryClient = useQueryClient();
   const { selectedWalletId } = useSelectedWallet();
   const [filters, setFilters] = useState<TransactionFilterState>(DEFAULT_FILTER);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(initialSearch);
   const [view, setView] = useState<"list" | "calendar">("list");
+  const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [pendingDay, setPendingDay] = useState<string | null>(null);
   const [editing, setEditing] = useState<TransactionClient | null>(null);
@@ -164,13 +172,18 @@ export function TransactionList() {
     },
     onSuccess: async () => {
       toast.success("Đã xóa giao dịch");
-      setSelected([]);
+      stopSelecting();
       await queryClient.invalidateQueries();
     },
     onError: (error: Error) => toast.error(error.message),
   });
 
   const allSelected = items.length > 0 && items.every((item) => selected.includes(item.id));
+
+  function stopSelecting() {
+    setSelecting(false);
+    setSelected([]);
+  }
 
   async function toggleDay(dateKey: string, checked: boolean) {
     setPendingDay(dateKey);
@@ -193,9 +206,9 @@ export function TransactionList() {
     });
   }
 
-  function exportUrl(format: "xlsx" | "csv") {
+  function exportUrl(fileFormat: "xlsx" | "csv") {
     const params = new URLSearchParams({
-      format,
+      format: fileFormat,
       period: queryFilters.period,
       keyword: queryFilters.keyword,
       walletId: queryFilters.walletId,
@@ -214,268 +227,141 @@ export function TransactionList() {
     return `/api/export/transactions?${params.toString()}`;
   }
 
+  const today = toVnDateKey(new Date());
+  const income = totalsQuery.data?.income ?? 0;
+  const expense = totalsQuery.data?.expense ?? 0;
+  const filterCount = hiddenFilterCount(filters);
+
   return (
-    <div className="space-y-4">
-      <Tabs
-        value={view}
-        onValueChange={(value) => setView(value as "list" | "calendar")}
-      >
-        <TabsList>
-          <TabsTrigger value="list">
-            <List />
-            Danh sách
-          </TabsTrigger>
-          <TabsTrigger value="calendar">
-            <CalendarDays />
-            Lịch
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
-      <TransactionFilters
-        value={filters}
-        onChange={setFilters}
-        categories={categoriesQuery.data ?? []}
-        hidePeriod={view === "calendar"}
-      />
-      {view === "list" ? (
+    <div className={cn("space-y-4 md:space-y-5", selecting && "pb-16")}>
+      {selecting ? (
+        <header className="sticky top-0 z-30 -mx-4 flex min-h-11 items-center gap-1 bg-background px-4 py-1 md:mx-0 md:px-0">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="-ml-2.5"
+            aria-label="Thoát chọn nhiều"
+            onClick={stopSelecting}
+          >
+            <X />
+          </Button>
+          <h1 className="flex-1 text-[1.0625rem] font-semibold" aria-live="polite">
+            Đã chọn {selected.length}
+          </h1>
+          <Button
+            variant="link"
+            className="-mr-2 px-2 text-[0.8125rem] font-medium"
+            onClick={() => setSelected(allSelected ? [] : items.map((item) => item.id))}
+          >
+            {allSelected ? "Bỏ chọn" : "Chọn tất cả"}
+          </Button>
+        </header>
+      ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Card>
-              <CardHeader>
-                <CardTitle>Tổng thu</CardTitle>
-              </CardHeader>
-              <CardContent className="text-xl font-semibold text-emerald-600">
-                {formatVnd(totalsQuery.data?.income ?? 0)}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Tổng chi</CardTitle>
-              </CardHeader>
-              <CardContent className="text-xl font-semibold text-rose-600">
-                {formatVnd(totalsQuery.data?.expense ?? 0)}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Tổng thu - chi</CardTitle>
-              </CardHeader>
-              <CardContent
-                className={cn(
-                  "text-xl font-semibold",
-                  (totalsQuery.data?.income ?? 0) - (totalsQuery.data?.expense ?? 0) >= 0
-                    ? "text-emerald-700"
-                    : "text-rose-700",
-                )}
-              >
-                {formatVnd(
-                  (totalsQuery.data?.income ?? 0) - (totalsQuery.data?.expense ?? 0),
-                )}
-              </CardContent>
-            </Card>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
-              <Upload className="size-4" />
-              Import Excel
-            </Button>
-            <Button variant="outline" size="sm" asChild>
-              <a href={exportUrl("xlsx")}>
-                <Download className="size-4" />
-                Xuất Excel
-              </a>
-            </Button>
-            <Button variant="outline" size="sm" asChild>
-              <a href={exportUrl("csv")}>Xuất CSV</a>
-            </Button>
-            <Button variant="outline" size="sm" asChild>
-              <a href="/api/export/template">
-                <FileSpreadsheet className="size-4" />
-                Tải template
-              </a>
+          <PageHeader title="Giao dịch">
+            <Button
+              variant={searchOpen ? "soft" : "outline"}
+              size="icon"
+              aria-label="Tìm giao dịch"
+              aria-expanded={searchOpen}
+              onClick={() => {
+                if (searchOpen) {
+                  setFilters({ ...filters, keyword: "" });
+                }
+                setSearchOpen(!searchOpen);
+              }}
+            >
+              <Search />
             </Button>
             <Button
               variant="outline"
-              size="sm"
-              disabled={selected.length === 0}
-              onClick={() => setBulkEditOpen(true)}
+              size="icon"
+              aria-label={view === "list" ? "Xem dạng lịch" : "Xem dạng danh sách"}
+              onClick={() => setView(view === "list" ? "calendar" : "list")}
             >
-              <Pencil className="size-4" />
-              Sửa ({selected.length})
+              {view === "list" ? <CalendarDays /> : <List />}
             </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" aria-label="Thao tác khác">
+                  <Ellipsis />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem
+                  disabled={view !== "list" || items.length === 0}
+                  onSelect={() => setSelecting(true)}
+                >
+                  Chọn nhiều
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => setImportOpen(true)}>
+                  Nhập từ Excel
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <a href={exportUrl("xlsx")}>Xuất Excel</a>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <a href={exportUrl("csv")}>Xuất CSV</a>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <a href="/api/export/template">Tải file mẫu</a>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </PageHeader>
+          {searchOpen ? (
+            <Input
+              type="search"
+              autoFocus
+              aria-label="Tìm theo ghi chú"
+              placeholder="Tìm theo ghi chú"
+              value={filters.keyword}
+              onChange={(event) => setFilters({ ...filters, keyword: event.target.value })}
+            />
+          ) : null}
+          <div className="flex items-center gap-2">
+            {view === "list" ? (
+              <PeriodChip
+                value={filters.period}
+                onChange={(period) => setFilters({ ...filters, period })}
+              />
+            ) : null}
+            <WalletSwitcher />
             <Button
-              variant="destructive"
-              size="sm"
-              disabled={selected.length === 0}
-              onClick={() => setConfirmOpen(true)}
+              variant={filterCount > 0 ? "soft" : "outline"}
+              size="icon"
+              className="relative ml-auto text-primary md:ml-0"
+              aria-label={filterCount > 0 ? `Bộ lọc, đang dùng ${filterCount}` : "Bộ lọc"}
+              onClick={() => setFilterOpen(true)}
             >
-              <Trash2 className="size-4" />
-              Xóa đã chọn ({selected.length})
+              <SlidersHorizontal />
+              {filterCount > 0 ? (
+                <span className="absolute -top-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
+                  {filterCount}
+                </span>
+              ) : null}
             </Button>
           </div>
-
-          <Card className="overflow-hidden p-0">
-            <div className="flex items-center gap-3 border-b px-4 py-2 text-sm">
-              <Checkbox
-                checked={allSelected}
-                onCheckedChange={(checked) =>
-                  setSelected(checked === true ? items.map((item) => item.id) : [])
+          {view === "list" && filters.period === "custom" ? (
+            <div className="sm:w-72">
+              <DateRangePicker
+                from={filters.from ? new Date(filters.from) : undefined}
+                to={filters.to ? new Date(filters.to) : undefined}
+                onChange={(range) =>
+                  setFilters({
+                    ...filters,
+                    from: range.from ? format(range.from, "yyyy-MM-dd") : undefined,
+                    to: range.to ? format(range.to, "yyyy-MM-dd") : undefined,
+                  })
                 }
               />
-              <span>Chọn tất cả dòng đã tải</span>
             </div>
-            <div>
-              {groups.map((group) => {
-                const remaining = group.income - group.expense;
-                const loadedIds = group.items.map((item) => item.id);
-                const selectedLoaded = loadedIds.filter((id) => selected.includes(id)).length;
-                const dayChecked = loadedIds.length > 0 && selectedLoaded === loadedIds.length;
-                return (
-                  <section key={group.dateKey} className="border-b last:border-b-0">
-                    <div className="flex items-start gap-3 bg-muted/50 px-4 py-2.5">
-                      <span className="pt-0.5">
-                        <Checkbox
-                          checked={dayChecked}
-                          disabled={pendingDay === group.dateKey}
-                          onCheckedChange={(checked) => {
-                            void toggleDay(group.dateKey, checked === true);
-                          }}
-                          aria-label={`Chọn giao dịch ${group.dateKey}`}
-                        />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium capitalize">
-                          {formatWeekdayDate(group.dateKey)}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {group.items.length} giao dịch
-                        </p>
-                      </div>
-                      <div className="shrink-0 text-right text-xs sm:text-sm">
-                        <p className="text-emerald-600">Thu {formatVnd(group.income)}</p>
-                        <p className="text-rose-600">Chi {formatVnd(group.expense)}</p>
-                        <p
-                          className={cn(
-                            "font-medium",
-                            remaining >= 0 ? "text-emerald-700" : "text-rose-700",
-                          )}
-                        >
-                          Còn lại {formatVnd(remaining)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="divide-y">
-                      {group.items.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50"
-                          onClick={() => setEditing(item)}
-                        >
-                          <span onClick={(event) => event.stopPropagation()}>
-                            <Checkbox
-                              checked={selected.includes(item.id)}
-                              onCheckedChange={(checked) =>
-                                setSelected((current) =>
-                                  checked === true
-                                    ? [...current, item.id]
-                                    : current.filter((id) => id !== item.id),
-                                )
-                              }
-                            />
-                          </span>
-                          <div
-                            className="flex size-9 items-center justify-center rounded-full"
-                            style={{
-                              backgroundColor: `${item.categoryColor ?? "#64748b"}22`,
-                              color: item.categoryColor,
-                            }}
-                          >
-                            <AppIcon
-                              name={item.categoryIcon ?? "MdSwapHoriz"}
-                              className="size-4"
-                            />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="flex items-center gap-1.5 font-medium">
-                              <span className="truncate">
-                                {item.type === "transfer"
-                                  ? `${item.fromWalletName} → ${item.toWalletName}`
-                                  : item.categoryName}
-                              </span>
-                              {item.recurringId ? (
-                                <Repeat
-                                  className="size-3.5 shrink-0 text-muted-foreground"
-                                  role="img"
-                                  aria-label="Giao dịch định kỳ"
-                                />
-                              ) : null}
-                              {item.receipts.length > 0 ? (
-                                <span
-                                  role="link"
-                                  tabIndex={0}
-                                  title="Xem ảnh hoá đơn"
-                                  className="inline-flex shrink-0 items-center gap-0.5 text-muted-foreground hover:text-foreground"
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    setViewer({ images: item.receipts, open: true });
-                                  }}
-                                  onKeyDown={(event) => {
-                                    if (event.key === "Enter") {
-                                      event.stopPropagation();
-                                      event.preventDefault();
-                                      setViewer({ images: item.receipts, open: true });
-                                    }
-                                  }}
-                                >
-                                  <Paperclip className="size-3.5" />
-                                  {item.receipts.length > 1 ? (
-                                    <span className="text-[11px] tabular-nums">
-                                      {item.receipts.length}
-                                    </span>
-                                  ) : null}
-                                </span>
-                              ) : null}
-                            </p>
-                            <p className="truncate text-xs text-muted-foreground">
-                              {formatTime(item.occurredAt)}
-                              {item.note ? ` · ${item.note}` : ""}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <p
-                              className={
-                                item.type === "income"
-                                  ? "font-semibold text-emerald-600"
-                                  : item.type === "expense"
-                                    ? "font-semibold text-rose-600"
-                                    : "font-semibold"
-                              }
-                            >
-                              {item.type === "income" ? "+" : item.type === "expense" ? "-" : ""}
-                              {formatVnd(item.amount)}
-                            </p>
-                            <Badge variant="outline">{TRANSACTION_TYPE_LABEL[item.type]}</Badge>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-                );
-              })}
-              {items.length === 0 && !listQuery.isLoading ? (
-                <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-                  Chưa có giao dịch trong bộ lọc này.
-                </p>
-              ) : null}
-            </div>
-            <div ref={sentinel} className="h-8" />
-            {listQuery.isFetchingNextPage ? (
-              <p className="pb-3 text-center text-xs text-muted-foreground">Đang tải thêm...</p>
-            ) : null}
-          </Card>
+          ) : null}
         </>
-      ) : (
+      )}
+
+      {view === "calendar" ? (
         <TransactionCalendar
           keyword={queryFilters.keyword}
           walletId={queryFilters.walletId}
@@ -483,17 +369,115 @@ export function TransactionList() {
           minAmount={queryFilters.minAmount}
           maxAmount={queryFilters.maxAmount}
           onSelectDay={(date) => {
-            setFilters({
-              ...filters,
-              period: "custom",
-              from: date,
-              to: date,
-            });
+            setFilters({ ...filters, period: "custom", from: date, to: date });
             setView("list");
           }}
         />
+      ) : (
+        <>
+          {selecting ? null : (
+            <SummaryStrip
+              items={[
+                { label: "Thu", amount: income, tone: "income" },
+                { label: "Chi", amount: expense, tone: "expense" },
+                { label: "Còn lại", amount: income - expense },
+              ]}
+            />
+          )}
+          {groups.map((group) => {
+            const dayChecked = group.items.every((item) => selected.includes(item.id));
+            return (
+              <section key={group.dateKey} className="space-y-2">
+                <div className="flex items-center justify-between gap-3 px-1 text-[0.8125rem] leading-[1.125rem] font-medium">
+                  <h2 className="text-muted-foreground">
+                    {formatDayLabel(group.dateKey, today)}
+                  </h2>
+                  {selecting ? (
+                    <button
+                      type="button"
+                      className={sectionLinkClass}
+                      disabled={pendingDay === group.dateKey}
+                      onClick={() => void toggleDay(group.dateKey, !dayChecked)}
+                    >
+                      {dayChecked ? "Bỏ chọn ngày" : "Chọn cả ngày"}
+                    </button>
+                  ) : (
+                    <p className={group.net < 0 ? "text-expense" : "text-income"}>
+                      {group.net > 0 ? "+" : ""}
+                      {formatVnd(group.net)}
+                    </p>
+                  )}
+                </div>
+                <Card className="gap-0 py-1">
+                  {group.items.map((item) => (
+                    <TransactionRow
+                      key={item.id}
+                      item={item}
+                      selected={selecting ? selected.includes(item.id) : undefined}
+                      onClick={() =>
+                        selecting
+                          ? setSelected((current) =>
+                              current.includes(item.id)
+                                ? current.filter((id) => id !== item.id)
+                                : [...current, item.id],
+                            )
+                          : setEditing(item)
+                      }
+                      onViewReceipts={() => setViewer({ images: item.receipts, open: true })}
+                    />
+                  ))}
+                </Card>
+              </section>
+            );
+          })}
+          {items.length === 0 ? (
+            listQuery.isLoading ? (
+              <div className="h-48 animate-pulse rounded-xl bg-muted" />
+            ) : (
+              <Card className="px-4 py-10 text-center text-muted-foreground">
+                Chưa có giao dịch trong bộ lọc này.
+              </Card>
+            )
+          ) : null}
+          <div ref={sentinel} className="h-4" />
+          {listQuery.isFetchingNextPage ? (
+            <p className="text-center text-xs text-muted-foreground">Đang tải thêm...</p>
+          ) : null}
+        </>
       )}
 
+      {selecting ? (
+        // Covers the bottom navigation while choosing.
+        <div className="fixed inset-x-0 bottom-0 z-45 border-t bg-card px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:left-62 md:px-8">
+          <div className="mx-auto flex max-w-6xl gap-2 md:justify-end">
+            <Button
+              variant="soft"
+              className="flex-1 md:flex-none"
+              disabled={selected.length === 0}
+              onClick={() => setBulkEditOpen(true)}
+            >
+              Sửa {selected.length} dòng
+            </Button>
+            <Button
+              variant="destructive"
+              className="flex-1 md:flex-none md:px-8"
+              disabled={selected.length === 0 || deleteMutation.isPending}
+              onClick={() => setConfirmOpen(true)}
+            >
+              Xóa
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      <TransactionFilters
+        open={filterOpen}
+        onOpenChange={setFilterOpen}
+        value={filters}
+        onChange={setFilters}
+        categories={categoriesQuery.data ?? []}
+        hidePeriod={view === "calendar"}
+      />
       <TransactionDialog
         open={Boolean(editing)}
         onOpenChange={(open) => {
@@ -515,7 +499,7 @@ export function TransactionList() {
         onOpenChange={setBulkEditOpen}
         ids={selected}
         transactions={items.filter((item) => selected.includes(item.id))}
-        onDone={() => setSelected([])}
+        onDone={stopSelecting}
       />
       <ConfirmDialog
         open={confirmOpen}

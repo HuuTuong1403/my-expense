@@ -28,6 +28,8 @@ interface CategoryMultiSelectProps {
   value: string[];
   onChange: (value: string[]) => void;
   placeholder?: string;
+  /** Replaces the default full-width button. */
+  trigger?: React.ReactNode;
 }
 
 const GROUPS: { kind: CategoryKind; label: string }[] = [
@@ -40,6 +42,7 @@ export function CategoryMultiSelect({
   value,
   onChange,
   placeholder = "Tất cả danh mục",
+  trigger,
 }: CategoryMultiSelectProps) {
   const [open, setOpen] = useState(false);
   const label = useMemo(
@@ -71,12 +74,14 @@ export function CategoryMultiSelect({
   return (
     <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" role="combobox" className="w-full justify-between font-normal">
-          <span className={cn("truncate", value.length === 0 && "text-muted-foreground")}>
-            {label}
-          </span>
-          <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
-        </Button>
+        {trigger ?? (
+          <Button variant="outline" role="combobox" className="w-full justify-between font-normal">
+            <span className={cn("truncate", value.length === 0 && "text-muted-foreground")}>
+              {label}
+            </span>
+            <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
+          </Button>
+        )}
       </PopoverTrigger>
       <PopoverContent
         className="w-(--radix-popover-trigger-width) min-w-64 overflow-hidden p-0"

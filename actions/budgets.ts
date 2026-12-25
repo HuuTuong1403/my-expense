@@ -11,7 +11,7 @@ import {
   budgetMonthSchema,
   budgetUpsertSchema,
 } from "@/lib/validations/budget";
-import { currentYearMonth } from "@/lib/date-range";
+import { currentYearMonth, getMonthRange } from "@/lib/date-range";
 import type { BudgetClient } from "@/types";
 
 export async function listBudgetsAction(input?: unknown) {
@@ -23,8 +23,7 @@ export async function listBudgetsAction(input?: unknown) {
 
   const userId = await requireUserId();
   const { year, month } = parsed.data;
-  const start = new Date(year, month - 1, 1);
-  const end = new Date(year, month, 0, 23, 59, 59, 999);
+  const { from, to } = getMonthRange(year, month);
 
   const [categories, budgets, spent] = await Promise.all([
     Category.find({ userId, kind: "expense", parentId: null })
@@ -36,7 +35,7 @@ export async function listBudgetsAction(input?: unknown) {
         $match: {
           userId: new mongoose.Types.ObjectId(userId),
           type: "expense",
-          occurredAt: { $gte: start, $lte: end },
+          occurredAt: { $gte: from, $lte: to },
         },
       },
       { $group: { _id: "$categoryId", total: { $sum: "$amount" } } },

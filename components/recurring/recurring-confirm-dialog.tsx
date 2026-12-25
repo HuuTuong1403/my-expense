@@ -34,7 +34,6 @@ export function RecurringConfirmDialog({
   return (
     <Dialog open={rule !== null} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[90dvh] overflow-y-auto"
         onInteractOutside={(event) => {
           if (isNestedOverlay(event.target)) {
             event.preventDefault();
@@ -91,7 +90,7 @@ function ConfirmForm({
           Kỳ {formatDate(keyToLocalDate(rule.nextDate))} · {rule.walletName}
         </DialogDescription>
       </DialogHeader>
-      <div className="grid gap-3">
+      <div className="grid grid-cols-1 gap-3">
         <Field label="Số tiền">
           <AmountInput value={amount} onChange={setAmount} />
         </Field>
@@ -106,11 +105,10 @@ function ConfirmForm({
         </Field>
       </div>
       <DialogFooter>
-        <Button variant="outline" className="h-11 md:h-8" onClick={onClose}>
+        <Button variant="outline" onClick={onClose}>
           Hủy
         </Button>
         <Button
-          className="h-11 md:h-8"
           onClick={onSubmit}
           disabled={pending || occurredDate > today}
         >

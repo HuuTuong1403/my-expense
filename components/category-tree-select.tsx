@@ -28,6 +28,8 @@ interface CategoryTreeSelectProps {
   placeholder?: string;
   parentsOnly?: boolean;
   extraOptions?: ExtraOption[];
+  /** Replaces the default full-width button. */
+  trigger?: React.ReactNode;
 }
 
 export function CategoryTreeSelect({
@@ -37,6 +39,7 @@ export function CategoryTreeSelect({
   placeholder = "Chọn danh mục",
   parentsOnly = false,
   extraOptions,
+  trigger,
 }: CategoryTreeSelectProps) {
   const [open, setOpen] = useState(false);
 
@@ -56,7 +59,7 @@ export function CategoryTreeSelect({
   return (
     <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" role="combobox" className="w-full justify-between font-normal">
+        {trigger ?? <Button variant="outline" role="combobox" className="w-full justify-between font-normal">
           {selected ? (
             <span className="flex min-w-0 items-center gap-2">
               <span
@@ -71,10 +74,10 @@ export function CategoryTreeSelect({
             <span className="truncate text-muted-foreground">{extra?.label ?? placeholder}</span>
           )}
           <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
-        </Button>
+        </Button>}
       </PopoverTrigger>
       <PopoverContent
-        className="w-(--radix-popover-trigger-width) overflow-hidden p-0"
+        className="w-(--radix-popover-trigger-width) min-w-64 overflow-hidden p-0"
         align="start"
         collisionPadding={16}
         onWheel={(event) => event.stopPropagation()}

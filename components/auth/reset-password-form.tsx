@@ -34,8 +34,8 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
         <CardTitle>Đặt lại mật khẩu</CardTitle>
       </CardHeader>
       <CardContent>
-        <form className="grid gap-3" onSubmit={onSubmit}>
-          <div className="grid gap-1.5">
+        <form className="grid grid-cols-1 gap-3" onSubmit={onSubmit}>
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Mật khẩu mới</Label>
             <Input
               type="password"

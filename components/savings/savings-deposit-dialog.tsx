@@ -86,8 +86,8 @@ export function SavingsDepositDialog({
         <DialogHeader>
           <DialogTitle>Gửi thêm — {account?.name}</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-3">
-          <div className="grid gap-1.5">
+        <div className="grid grid-cols-1 gap-3">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Ví nguồn</Label>
             <Select value={sourceWalletId} onValueChange={setSourceWalletId}>
               <SelectTrigger className="w-full">
@@ -102,11 +102,11 @@ export function SavingsDepositDialog({
               </SelectContent>
             </Select>
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Số tiền</Label>
             <AmountInput value={amount} onChange={setAmount} />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Ghi chú</Label>
             <Input
               value={note}

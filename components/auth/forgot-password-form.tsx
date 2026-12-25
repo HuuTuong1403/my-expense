@@ -32,8 +32,8 @@ export function ForgotPasswordForm() {
         <CardTitle>Quên mật khẩu</CardTitle>
       </CardHeader>
       <CardContent>
-        <form className="grid gap-3" onSubmit={onSubmit}>
-          <div className="grid gap-1.5">
+        <form className="grid grid-cols-1 gap-3" onSubmit={onSubmit}>
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Email</Label>
             <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
           </div>
@@ -46,7 +46,7 @@ export function ForgotPasswordForm() {
             {message} Liên kết có hiệu lực trong 1 giờ. Nếu chưa thấy, hãy kiểm tra thư mục Spam.
           </p>
         ) : null}
-        <Link className="mt-4 inline-block text-sm underline" href="/login">
+        <Link className="mt-3 inline-block py-1.5 text-sm font-medium text-primary hover:underline" href="/login">
           Quay lại đăng nhập
         </Link>
       </CardContent>

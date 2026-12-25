@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSettingsState } from "@/actions/settings";
+import { PageHeader } from "@/components/layout/page-header";
 import { SettingsForm } from "@/components/settings/settings-form";
 
 export default async function SettingsPage() {
@@ -9,8 +10,8 @@ export default async function SettingsPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Cài đặt</h1>
+    <div className="space-y-4 md:space-y-5">
+      <PageHeader title="Cài đặt" back />
       <SettingsForm
         theme={result.data.theme}
         biometricEnabled={result.data.biometricEnabled}

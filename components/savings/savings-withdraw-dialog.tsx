@@ -86,11 +86,11 @@ export function SavingsWithdrawDialog({
         <DialogHeader>
           <DialogTitle>Rút tiền — {account?.name}</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-3">
+        <div className="grid grid-cols-1 gap-3">
           <p className="text-sm text-muted-foreground">
             Số dư sổ: {formatVnd(account?.currentBalance ?? 0)}
           </p>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Ví nhận</Label>
             <Select value={toWalletId} onValueChange={setToWalletId}>
               <SelectTrigger className="w-full">
@@ -105,11 +105,11 @@ export function SavingsWithdrawDialog({
               </SelectContent>
             </Select>
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Số tiền</Label>
             <AmountInput value={amount} onChange={setAmount} />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Ghi chú</Label>
             <Input
               value={note}

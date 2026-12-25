@@ -150,7 +150,7 @@ function BulkEditForm({
         </DialogDescription>
       </DialogHeader>
 
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <Section
           label="Danh mục"
           checked={categoryOn}
@@ -226,7 +226,7 @@ function Section({
 }) {
   const active = checked && !disabled;
   return (
-    <div className="grid gap-2 rounded-lg border p-3">
+    <div className="grid grid-cols-1 gap-2 rounded-lg border p-3">
       <div className="flex items-center justify-between gap-2">
         <Label>{label}</Label>
         <Switch
@@ -237,7 +237,7 @@ function Section({
         />
       </div>
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
-      <div className={cn("grid gap-2", !active && "pointer-events-none opacity-50")}>
+      <div className={cn("grid grid-cols-1 gap-2", !active && "pointer-events-none opacity-50")}>
         {children}
       </div>
     </div>

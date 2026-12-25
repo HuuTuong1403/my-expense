@@ -86,13 +86,14 @@ Tài liệu khác: `node_modules/next/dist/docs/` (tài liệu Next.js đúng ph
 
 ```
 app/
-├── layout.tsx               # Root layout: font Geist, <Providers>, lang="vi"
-├── globals.css              # Tailwind v4 + biến theme shadcn
+├── layout.tsx               # Root layout: font Be Vietnam Pro, <Providers>, lang="vi"
+├── globals.css              # Tailwind v4 + màu theme sáng/tối; màu theo nghĩa: income, expense, warning, hero, primary-soft (kèm *-soft)
 ├── (auth)/                  # Trang công khai: login, register, forgot-password, reset-password
 ├── (app)/                   # Trang cần đăng nhập, bọc bởi AppShell
 │   ├── layout.tsx           # Kiểm tra session, seed dữ liệu, nạp ví
 │   ├── page.tsx             # Dashboard "/"
 │   ├── transactions/ wallets/ savings/ categories/ budgets/ recurring/ reports/ settings/
+│   ├── more/                # tab "Thêm" trên mobile: lối vào Ví, Sổ tiết kiệm, Định kỳ, Báo cáo, Danh mục, Excel, Cài đặt
 │   ├── loading.tsx, error.tsx
 └── api/
     ├── auth/[...nextauth]/  # NextAuth handlers
@@ -102,8 +103,8 @@ app/
     └── import/transactions/ # import Excel
 
 components/
-├── ui/                      # shadcn/ui primitives — hạn chế sửa tay, thêm bằng shadcn CLI
-├── layout/                  # app-shell (sidebar + header + Sheet mobile), bottom-nav, nav-links (NAV_ITEMS)
+├── ui/                      # shadcn/ui primitives ĐÃ chỉnh theo thiết kế (nút cao 44–48px, dialog trượt từ dưới lên trên mobile, button variant "soft") — đừng ghi đè bằng shadcn CLI
+├── layout/                  # app-shell (sidebar desktop + bottom-nav mobile), page-header (tiêu đề + nút của mỗi trang), more-view, nav-links (NAV_ITEMS), add-transaction-context (mở form thêm từ mọi nơi)
 ├── providers.tsx            # SessionProvider, QueryClientProvider, ThemeProvider, TooltipProvider, Toaster
 ├── <feature>/               # auth, dashboard, transactions, wallets, savings, categories, budgets, recurring, reports, settings
 │                            #   *-manager.tsx / *-list.tsx: màn hình chính; *-dialog.tsx: form tạo/sửa
@@ -111,13 +112,13 @@ components/
 ├── wallets/selected-wallet-context.tsx  # context ví đang chọn (dùng chung toàn app)
 └── amount-input, date-picker, date-range-picker, time-input, icon-picker,
     category-tree-select, category-multi-select, image-upload, receipt-viewer,
-    confirm-dialog, app-icon   # component dùng chung
+    confirm-dialog, app-icon, category-icon, section-title, summary-strip, hero-total, period-chip   # component dùng chung
 
 actions/      # Server Actions theo domain (auth, wallets, transactions, categories, budgets, savings, recurring, dashboard, settings)
 models/       # Mongoose models: user, wallet, transaction, category, budget, savings-account, recurring-rule, receipt-ocr-usage
 lib/          # mongodb, session, serialize, balance, savings, format, date-range, excel, icons, webauthn, seed-defaults, utils (cn),
               # webauthn-rp, app-url, mail (nodemailer), icon-groups (icon theo nhóm + từ khoá tiếng Việt), cloudinary, receipt-image, receipt-ocr, mongo-errors, amount-expression, category-hint, category-selection, default-wallet,
-              # bulk-rows, bulk-edit, transaction-query, recurrence, recurring-runner (+ *.test.ts cạnh file nguồn)
+              # bulk-rows, bulk-edit, transaction-query, recurrence, recurring-runner, keypad (bàn phím số), budget-plan, category-share, month-series, category-grid (+ *.test.ts cạnh file nguồn)
 lib/validations/  # Zod schema validate input của Server Actions
 tests/integration/  # test cần MongoDB (replica set tạm)
 hooks/        # use-debounce
@@ -125,12 +126,13 @@ types/        # index.ts (kiểu *Client, enum), next-auth.d.ts (mở rộng Ses
 ```
 
 Pattern frontend:
-- **Page** trong `app/(app)/*/page.tsx` mỏng: là Server Component, chỉ render tiêu đề + component feature (có thể gọi action để lấy dữ liệu ban đầu, vd dashboard).
+- **Page** trong `app/(app)/*/page.tsx` mỏng: là Server Component, chỉ render component feature; tiêu đề nằm trong component qua `PageHeader` (có thể gọi action để lấy dữ liệu ban đầu, vd dashboard).
 - **Component feature** là Client Component (`"use client"`): lấy dữ liệu bằng `useQuery` với `queryFn` gọi Server Action và `throw` khi `!result.success`; sau khi ghi dữ liệu thì `queryClient.invalidateQueries(...)` và báo kết quả bằng `toast` (sonner).
 - **Form** đặt trong `Dialog`/`Sheet` của shadcn, state quản lý bằng `useState` (kèm cờ `pending`), submit gọi trực tiếp Server Action; validate chính nằm ở server bằng Zod. (`react-hook-form` đã cài nhưng hiện chưa dùng.)
 - Thư viện nặng chỉ chạy client (Highcharts, FullCalendar) tách thành `*-inner.tsx` và import qua `next/dynamic` với `ssr: false`.
-- Styling dùng Tailwind + `cn()` (`lib/utils.ts`); responsive mobile-first, breakpoint `md:` để chuyển giữa bottom nav và sidebar.
-- Thêm trang mới: tạo thư mục trong `app/(app)/`, thêm mục vào `NAV_ITEMS` (`components/layout/nav-links.tsx`) và kiểm tra `bottom-nav.tsx`.
+- Styling dùng Tailwind + `cn()` (`lib/utils.ts`); responsive mobile-first, breakpoint `md:` để chuyển giữa bottom nav và sidebar. Lưới một cột phải ghi rõ `grid-cols-1`: thiếu thì cột nở theo chữ dài nhất và tràn ngang.
+- Thiết kế gốc: `docs/design/figma-plugin/` (`src/design.js`, `preview-*.png`). Form thêm giao dịch trên mobile dùng bàn phím số riêng (`transactions/amount-keypad.tsx`), desktop dùng `AmountInput`.
+- Thêm trang mới: tạo thư mục trong `app/(app)/`, thêm mục vào `NAV_ITEMS` (`components/layout/nav-links.tsx`) (desktop) và `more-view.tsx` (mobile); thanh dưới chỉ hiện ở các tab chính (`bottom-nav.tsx`).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

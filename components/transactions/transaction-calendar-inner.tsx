@@ -89,7 +89,7 @@ export function TransactionCalendarInner({
   }
 
   return (
-    <div className="transaction-calendar overflow-hidden rounded-xl bg-card p-2 ring-1 ring-foreground/10">
+    <div className="transaction-calendar overflow-hidden rounded-xl border bg-card p-2 md:p-4">
       <FullCalendar
         plugins={[dayGridPlugin, multiMonthPlugin, interactionPlugin]}
         initialView="dayGridMonth"
@@ -129,6 +129,19 @@ export function TransactionCalendarInner({
   );
 }
 
+/** A day cell on a phone is too narrow for the full amount. */
+function DayAmount({ value, compact }: { value: number; compact: boolean }) {
+  if (compact) {
+    return formatVndCompact(value);
+  }
+  return (
+    <>
+      <span className="sm:hidden">{formatVndCompact(value)}</span>
+      <span className="max-sm:hidden">{formatVnd(value)}</span>
+    </>
+  );
+}
+
 function DayTotals({
   arg,
   compact,
@@ -139,15 +152,14 @@ function DayTotals({
   const stats = arg.event.extendedProps as CalendarDayStat;
   const income = Number(stats.income ?? 0);
   const expense = Number(stats.expense ?? 0);
-  const format = compact ? formatVndCompact : formatVnd;
 
   return (
     <div className="flex w-full flex-col gap-0.5 px-0.5 text-[10px] leading-tight sm:text-xs">
       {income > 0 ? (
-        <span className="truncate font-medium text-emerald-600">+{format(income)}</span>
+        <span className="truncate font-medium text-income">+<DayAmount value={income} compact={compact} /></span>
       ) : null}
       {expense > 0 ? (
-        <span className="truncate font-medium text-rose-600">-{format(expense)}</span>
+        <span className="truncate font-medium text-expense">-<DayAmount value={expense} compact={compact} /></span>
       ) : null}
     </div>
   );

@@ -13,21 +13,27 @@ interface DatePickerProps {
   value: Date;
   onChange: (date: Date) => void;
   className?: string;
+  /** Replaces the default full-width button. */
+  trigger?: React.ReactNode;
+  /** Rendered under the calendar, e.g. a time field. */
+  footer?: React.ReactNode;
 }
 
-export function DatePicker({ value, onChange, className }: DatePickerProps) {
+export function DatePicker({ value, onChange, className, trigger, footer }: DatePickerProps) {
   const [open, setOpen] = useState(false);
 
   return (
     <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          className={cn("w-full justify-start font-normal", className)}
-        >
-          <CalendarIcon className="size-4" />
-          {format(value, "dd/MM/yyyy")}
-        </Button>
+        {trigger ?? (
+          <Button
+            variant="outline"
+            className={cn("w-full justify-start font-normal", className)}
+          >
+            <CalendarIcon className="size-4" />
+            {format(value, "dd/MM/yyyy")}
+          </Button>
+        )}
       </PopoverTrigger>
       <PopoverContent className="w-auto overflow-hidden p-0" align="start">
         <Calendar
@@ -42,6 +48,7 @@ export function DatePicker({ value, onChange, className }: DatePickerProps) {
           }}
           locale={vi}
         />
+        {footer}
       </PopoverContent>
     </Popover>
   );

@@ -83,14 +83,14 @@ export function AuthForm({ mode }: AuthFormProps) {
         <CardTitle>{mode === "login" ? "Đăng nhập" : "Tạo tài khoản"}</CardTitle>
       </CardHeader>
       <CardContent>
-        <form className="grid gap-3" onSubmit={onSubmit}>
+        <form className="grid grid-cols-1 gap-3" onSubmit={onSubmit}>
           {mode === "register" ? (
-            <div className="grid gap-1.5">
+            <div className="grid grid-cols-1 gap-1.5">
               <Label>Họ tên</Label>
               <Input value={name} onChange={(event) => setName(event.target.value)} required />
             </div>
           ) : null}
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Email</Label>
             <Input
               type="email"
@@ -99,7 +99,7 @@ export function AuthForm({ mode }: AuthFormProps) {
               required
             />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Mật khẩu</Label>
             <Input
               type="password"
@@ -121,18 +121,18 @@ export function AuthForm({ mode }: AuthFormProps) {
           {mode === "login" ? (
             <>
               Chưa có tài khoản?{" "}
-              <Link className="text-foreground underline" href="/register">
+              <Link className="inline-block py-1.5 font-medium text-primary hover:underline" href="/register">
                 Đăng ký
               </Link>
               <br />
-              <Link className="text-foreground underline" href="/forgot-password">
+              <Link className="inline-block py-1.5 font-medium text-primary hover:underline" href="/forgot-password">
                 Quên mật khẩu
               </Link>
             </>
           ) : (
             <>
               Đã có tài khoản?{" "}
-              <Link className="text-foreground underline" href="/login">
+              <Link className="inline-block py-1.5 font-medium text-primary hover:underline" href="/login">
                 Đăng nhập
               </Link>
             </>

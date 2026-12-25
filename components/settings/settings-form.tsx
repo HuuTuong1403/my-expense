@@ -11,13 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { changePasswordAction, logoutAction } from "@/actions/auth";
 import { disableBiometricAction, updateThemeAction } from "@/actions/settings";
@@ -97,7 +91,7 @@ export function SettingsForm({ theme, biometricEnabled, email, name }: SettingsF
   }
 
   return (
-    <div className="space-y-4">
+    <div className="max-w-2xl space-y-4">
       <Card>
         <CardHeader>
           <CardTitle>Tài khoản</CardTitle>
@@ -113,16 +107,13 @@ export function SettingsForm({ theme, biometricEnabled, email, name }: SettingsF
           <CardTitle>Giao diện</CardTitle>
         </CardHeader>
         <CardContent>
-          <Select value={currentTheme} onValueChange={(value) => void changeTheme(value as ThemeMode)}>
-            <SelectTrigger className="w-full md:w-60">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="light">Sáng</SelectItem>
-              <SelectItem value="dark">Tối</SelectItem>
-              <SelectItem value="system">Theo hệ thống</SelectItem>
-            </SelectContent>
-          </Select>
+          <Tabs value={currentTheme} onValueChange={(value) => void changeTheme(value as ThemeMode)}>
+            <TabsList className="w-full">
+              <TabsTrigger value="light">Sáng</TabsTrigger>
+              <TabsTrigger value="dark">Tối</TabsTrigger>
+              <TabsTrigger value="system">Hệ thống</TabsTrigger>
+            </TabsList>
+          </Tabs>
         </CardContent>
       </Card>
 
@@ -135,6 +126,7 @@ export function SettingsForm({ theme, biometricEnabled, email, name }: SettingsF
             Dùng Face ID, Touch ID hoặc Windows Hello để đăng nhập.
           </p>
           <Switch
+            aria-label="Đăng nhập bằng vân tay"
             checked={bioOn}
             onCheckedChange={(checked) => {
               if (checked) {
@@ -151,8 +143,8 @@ export function SettingsForm({ theme, biometricEnabled, email, name }: SettingsF
         <CardHeader>
           <CardTitle>Đổi mật khẩu</CardTitle>
         </CardHeader>
-        <CardContent className="grid max-w-md gap-3">
-          <div className="grid gap-1.5">
+        <CardContent className="grid grid-cols-1 max-w-md gap-3">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Mật khẩu hiện tại</Label>
             <Input
               type="password"
@@ -160,7 +152,7 @@ export function SettingsForm({ theme, biometricEnabled, email, name }: SettingsF
               onChange={(event) => setCurrentPassword(event.target.value)}
             />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Mật khẩu mới</Label>
             <Input
               type="password"
@@ -168,14 +160,15 @@ export function SettingsForm({ theme, biometricEnabled, email, name }: SettingsF
               onChange={(event) => setNewPassword(event.target.value)}
             />
           </div>
-          <Button className="w-fit" onClick={onChangePassword}>
+          <Button className="sm:w-fit" onClick={onChangePassword}>
             Cập nhật mật khẩu
           </Button>
         </CardContent>
       </Card>
 
       <Button
-        variant="outline"
+        variant="destructive"
+        className="w-full sm:w-auto"
         onClick={async () => {
           await logoutAction();
           router.push("/login");

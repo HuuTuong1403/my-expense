@@ -45,7 +45,6 @@ export function RecurringDialog({ open, onOpenChange, rule, today }: RecurringDi
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[90dvh] overflow-y-auto"
         onInteractOutside={(event) => {
           if (isNestedOverlay(event.target)) {
             event.preventDefault();
@@ -147,7 +146,7 @@ function RecurringForm({
           <TabsTrigger value="income">Thu nhập</TabsTrigger>
         </TabsList>
       </Tabs>
-      <div className="grid gap-3">
+      <div className="grid grid-cols-1 gap-3">
         <Field label="Tên">
           <Input
             value={name}
@@ -196,17 +195,17 @@ function RecurringForm({
             </TabsList>
           </Tabs>
           {waiting > 0 ? (
-            <p className="text-xs text-amber-700 dark:text-amber-400">
+            <p className="text-xs text-warning">
               {waiting} kỳ đang chờ sẽ được ghi ngay khi lưu.
             </p>
           ) : null}
         </Field>
       </div>
       <DialogFooter>
-        <Button variant="outline" className="h-11 md:h-8" onClick={onClose}>
+        <Button variant="outline" onClick={onClose}>
           Hủy
         </Button>
-        <Button className="h-11 md:h-8" onClick={onSubmit} disabled={pending}>
+        <Button onClick={onSubmit} disabled={pending}>
           {pending ? "Đang lưu..." : "Lưu"}
         </Button>
       </DialogFooter>

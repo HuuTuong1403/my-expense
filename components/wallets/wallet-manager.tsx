@@ -2,16 +2,24 @@
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Ellipsis, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { Plus, ArrowLeftRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { AppIcon } from "@/components/app-icon";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { WalletDialog } from "@/components/wallets/wallet-dialog";
-import { TransferDialog } from "@/components/wallets/transfer-dialog";
 import { archiveWalletAction, getWalletTotals } from "@/actions/wallets";
+import { CategoryIcon } from "@/components/category-icon";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { HeroTotal } from "@/components/hero-total";
+import { PageHeader } from "@/components/layout/page-header";
+import { SectionTitle } from "@/components/section-title";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { TransferDialog } from "@/components/wallets/transfer-dialog";
+import { WalletDialog } from "@/components/wallets/wallet-dialog";
 import { formatVnd, WALLET_TYPE_LABEL } from "@/lib/format";
 import type { WalletClient } from "@/types";
 
@@ -23,62 +31,51 @@ export function WalletManager() {
   const [deleting, setDeleting] = useState<WalletClient | null>(null);
 
   const data = query.data;
+  const wallets = data?.wallets ?? [];
+  const spending = wallets.filter((wallet) => wallet.type !== "credit");
+  const groups = [
+    { title: "Tính vào tổng", wallets: spending.filter((wallet) => wallet.includeInTotal) },
+    { title: "Không tính vào tổng", wallets: spending.filter((wallet) => !wallet.includeInTotal) },
+    { title: "Thẻ tín dụng", wallets: wallets.filter((wallet) => wallet.type === "credit") },
+  ].filter((group) => group.wallets.length > 0);
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Tài sản khả dụng</CardTitle>
-          </CardHeader>
-          <CardContent className="text-2xl font-semibold">{formatVnd(data?.totalAvailable ?? 0)}</CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Dư nợ thẻ tín dụng</CardTitle>
-          </CardHeader>
-          <CardContent className="text-2xl font-semibold">{formatVnd(data?.creditDebt ?? 0)}</CardContent>
-        </Card>
-      </div>
-      <div className="flex gap-2">
-        <Button onClick={() => setEditing(null)}>
-          <Plus className="size-4" />
-          Thêm ví
-        </Button>
-        <Button variant="outline" onClick={() => setTransferOpen(true)}>
-          <ArrowLeftRight className="size-4" />
+    <div className="space-y-4 md:space-y-5">
+      <PageHeader title="Ví" back />
+      <HeroTotal
+        label="Tài sản khả dụng"
+        amount={data?.totalAvailable ?? 0}
+        note={
+          data && data.creditDebt > 0
+            ? `Dư nợ thẻ tín dụng ${formatVnd(data.creditDebt)}`
+            : undefined
+        }
+      />
+      <div className="grid grid-cols-2 gap-2 md:flex">
+        <Button className="md:px-8" onClick={() => setTransferOpen(true)}>
           Chuyển tiền
         </Button>
+        <Button variant="soft" className="md:px-8" onClick={() => setEditing(null)}>
+          <Plus />
+          Thêm ví
+        </Button>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {data?.wallets.map((wallet) => (
-          <Card key={wallet.id} className="cursor-pointer" onClick={() => setEditing(wallet)}>
-            <CardHeader className="flex flex-row items-center gap-3">
-              <div
-                className="flex size-10 items-center justify-center rounded-full"
-                style={{ backgroundColor: `${wallet.color}22`, color: wallet.color }}
-              >
-                <AppIcon name={wallet.icon} className="size-5" />
-              </div>
-              <div className="min-w-0">
-                <CardTitle className="truncate">{wallet.name}</CardTitle>
-                <Badge variant="outline">{WALLET_TYPE_LABEL[wallet.type]}</Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="flex items-center justify-between">
-              <p className="text-xl font-semibold">{formatVnd(wallet.currentBalance)}</p>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setDeleting(wallet);
-                }}
-              >
-                Xóa
-              </Button>
-            </CardContent>
-          </Card>
+      {query.isLoading ? <div className="h-48 animate-pulse rounded-xl bg-muted" /> : null}
+      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-2 lg:items-start">
+        {groups.map((group) => (
+          <section key={group.title} className="space-y-3">
+            <SectionTitle title={group.title} />
+            <Card className="gap-0 py-1">
+              {group.wallets.map((wallet) => (
+                <WalletRow
+                  key={wallet.id}
+                  wallet={wallet}
+                  onEdit={() => setEditing(wallet)}
+                  onDelete={() => setDeleting(wallet)}
+                />
+              ))}
+            </Card>
+          </section>
         ))}
       </div>
       <WalletDialog
@@ -90,7 +87,7 @@ export function WalletManager() {
           }
         }}
       />
-      <TransferDialog open={transferOpen} onOpenChange={setTransferOpen} wallets={data?.wallets ?? []} />
+      <TransferDialog open={transferOpen} onOpenChange={setTransferOpen} wallets={wallets} />
       <ConfirmDialog
         open={Boolean(deleting)}
         onOpenChange={(open) => {
@@ -112,6 +109,64 @@ export function WalletManager() {
           await queryClient.invalidateQueries();
         }}
       />
+    </div>
+  );
+}
+
+function WalletRow({
+  wallet,
+  onEdit,
+  onDelete,
+}: {
+  wallet: WalletClient;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const debt = wallet.type === "credit" && wallet.currentBalance < 0;
+  return (
+    <div className="flex items-center pr-1 hover:bg-muted/60">
+      <button
+        type="button"
+        className="flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-lg py-2.5 pl-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+        onClick={onEdit}
+      >
+        <CategoryIcon icon={wallet.icon} color={wallet.color} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[0.9375rem] leading-[1.375rem] font-semibold">
+            {wallet.name}
+          </span>
+          <span className="block text-[0.8125rem] leading-[1.125rem] font-medium text-muted-foreground">
+            {debt ? "Dư nợ" : WALLET_TYPE_LABEL[wallet.type]}
+          </span>
+        </span>
+        <span
+          className={
+            wallet.currentBalance < 0
+              ? "shrink-0 text-[0.9375rem] font-semibold text-expense"
+              : "shrink-0 text-[0.9375rem] font-semibold"
+          }
+        >
+          {formatVnd(debt ? -wallet.currentBalance : wallet.currentBalance)}
+        </span>
+      </button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0 text-muted-foreground"
+            aria-label={`Tùy chọn cho ${wallet.name}`}
+          >
+            <Ellipsis />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-44">
+          <DropdownMenuItem onSelect={onEdit}>Sửa</DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+            Xóa
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }

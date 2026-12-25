@@ -147,7 +147,7 @@ export function TransactionBulkForm({ onDone, onCancel }: TransactionBulkFormPro
 
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-[1fr_auto_1fr]">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_1fr]">
         <Field label="Ngày chung">
           <DatePicker
             value={headerDate}
@@ -168,7 +168,7 @@ export function TransactionBulkForm({ onDone, onCancel }: TransactionBulkFormPro
         />
       </div>
 
-      <div className="grid gap-2 md:gap-0">
+      <div className="grid grid-cols-1 gap-2 md:gap-0">
         <div
           className={cn(
             "hidden border-b pb-1 text-xs font-medium text-muted-foreground",

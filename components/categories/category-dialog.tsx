@@ -78,7 +78,6 @@ export function CategoryDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[90dvh] overflow-y-auto"
         onPointerDownOutside={(event) => {
           if (
             event.target instanceof Element &&
@@ -101,15 +100,15 @@ export function CategoryDialog({
             {category ? "Sửa danh mục" : "Thêm danh mục"}
           </DialogTitle>
         </DialogHeader>
-        <div className="grid gap-3">
-          <div className="grid gap-1.5">
+        <div className="grid grid-cols-1 gap-3">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Tên</Label>
             <Input
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <Label>Danh mục cha</Label>
             <CategoryTreeSelect
               categories={parents.filter((item) => item.id !== category?.id)}

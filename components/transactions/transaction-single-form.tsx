@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Sparkles } from "lucide-react";
+import { Calendar, Camera, Ellipsis, Pencil, Sparkles, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -24,10 +24,16 @@ import {
   updateTransactionAction,
 } from "@/actions/transactions";
 import { CategoryTreeSelect } from "@/components/category-tree-select";
+import { CategoryIcon } from "@/components/category-icon";
+import { AmountKeypad } from "@/components/transactions/amount-keypad";
 import { AmountInput, parseAmountInput } from "@/components/amount-input";
 import { DatePicker } from "@/components/date-picker";
 import { ImageUpload } from "@/components/image-upload";
+import { gridCategories } from "@/lib/category-grid";
+import { localDateToKey } from "@/lib/date-range";
 import { formatVnd } from "@/lib/format";
+import { keypadText, keypadValue, pressKey, type KeypadKey } from "@/lib/keypad";
+import { cn } from "@/lib/utils";
 import {
   ReceiptExtractButton,
   useReceiptExtraction,
@@ -54,16 +60,24 @@ import {
 import type { ReceiptImage } from "@/lib/receipt-image";
 import type { TransactionClient, TransactionType } from "@/types";
 
+const GRID_SIZE = 7;
+/** Physical keys that work like the on-screen keypad. */
+const KEYBOARD: Record<string, KeypadKey> = {
+  Backspace: "back",
+  "+": "+",
+  "-": "−",
+  "*": "×",
+  "/": "÷",
+};
+
 interface TransactionSingleFormProps {
   transaction?: TransactionClient | null;
   onDone: () => void;
-  onCancel: () => void;
 }
 
 export function TransactionSingleForm({
   transaction,
   onDone,
-  onCancel,
 }: TransactionSingleFormProps) {
   const queryClient = useQueryClient();
   const [type, setType] = useState<TransactionType>(
@@ -91,6 +105,15 @@ export function TransactionSingleForm({
   );
   const [pending, setPending] = useState(false);
   const [uploading, setUploading] = useState(false);
+  // Phones show one thing under the categories: the keypad, the note or the
+  // receipts. From sm up all fields are visible and the keypad is not used.
+  const [panel, setPanel] = useState<"keypad" | "note" | "receipts">(
+    transaction ? "note" : "keypad",
+  );
+  const [draft, setDraft] = useState("");
+  const [dateTouched, setDateTouched] = useState(false);
+  const noteRef = useRef<HTMLTextAreaElement>(null);
+  const keypadRef = useRef<HTMLDivElement>(null);
 
   const walletsQuery = useQuery({
     queryKey: ["wallets"],
@@ -199,7 +222,33 @@ export function TransactionSingleForm({
     return next;
   }
 
-  async function onSubmit() {
+  function changeAmount(next: number | "") {
+    setAmount(next);
+    applyHint(type, next);
+  }
+
+  function onKeypad(key: KeypadKey) {
+    const next = pressKey(keypadText(draft, amount), key);
+    setDraft(next);
+    changeAmount(keypadValue(next));
+  }
+
+  /** Ready for the next entry with the same type, wallet and chosen day. */
+  function startNext() {
+    setAmount("");
+    setDraft("");
+    setCategoryId("");
+    setCategorySource(null);
+    setNote("");
+    setReceipts([]);
+    setToWalletId("");
+    setPanel("keypad");
+    if (!dateTouched) {
+      setOccurredAt(new Date());
+    }
+  }
+
+  async function onSubmit(addAnother = false) {
     setPending(true);
     const payload = {
       id: transaction?.id,
@@ -225,12 +274,40 @@ export function TransactionSingleForm({
       type === "transfer" ? effectiveFromWalletId : effectiveWalletId,
     );
     toast.success(transaction ? "Đã cập nhật giao dịch" : "Đã thêm giao dịch");
+    if (addAnother) {
+      startNext();
+      setPending(false);
+      void queryClient.invalidateQueries();
+      return;
+    }
     await queryClient.invalidateQueries();
     onDone();
   }
 
+  const tiles = gridCategories(categories, categoryId, GRID_SIZE);
+  const typed = keypadText(draft, amount);
+  const amountColor =
+    type === "income" ? "text-income" : type === "expense" ? "text-expense" : "text-foreground";
+  const isToday = localDateToKey(occurredAt) === localDateToKey(new Date());
+  const day = String(occurredAt.getDate()).padStart(2, "0");
+  const month = String(occurredAt.getMonth() + 1).padStart(2, "0");
+  const chipClass = "h-11 rounded-full px-4 text-[0.8125rem] font-medium";
+
   return (
-    <>
+    <div
+      className="flex min-h-0 flex-1 flex-col gap-4 [@media(max-height:700px)]:gap-2.5"
+      onKeyDown={(event) => {
+        const key = /^\d$/.test(event.key) ? (event.key as KeypadKey) : KEYBOARD[event.key];
+        const inField = (event.target as Element).closest(
+          "input, textarea, [role=combobox], [role=dialog] [role=dialog]",
+        );
+        if (!key || inField || event.ctrlKey || event.metaKey || !keypadRef.current?.offsetParent) {
+          return;
+        }
+        event.preventDefault();
+        onKeypad(key);
+      }}
+    >
       <Tabs
         value={type}
         onValueChange={(value) => {
@@ -240,86 +317,213 @@ export function TransactionSingleForm({
         }}
       >
         <TabsList className="w-full">
-          <TabsTrigger value="expense" className="flex-1">
-            Chi tiêu
-          </TabsTrigger>
-          <TabsTrigger value="income" className="flex-1">
-            Thu nhập
-          </TabsTrigger>
-          <TabsTrigger value="transfer" className="flex-1">
-            Chuyển khoản
-          </TabsTrigger>
+          <TabsTrigger value="expense">Chi tiêu</TabsTrigger>
+          <TabsTrigger value="income">Thu nhập</TabsTrigger>
+          <TabsTrigger value="transfer">Chuyển ví</TabsTrigger>
         </TabsList>
       </Tabs>
-      <div className="grid gap-3">
-        <Field label="Số tiền">
+
+      <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 px-1 max-sm:overflow-y-auto sm:flex-none [@media(max-height:700px)]:gap-2.5">
+        <button
+          type="button"
+          aria-label={`Số tiền: ${formatVnd(parseAmountInput(amount))}. Chạm để nhập`}
+          className="my-auto flex shrink-0 flex-col items-center rounded-xl py-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:hidden"
+          onClick={() => setPanel("keypad")}
+        >
+          <span className="h-[1.125rem] max-w-full truncate text-[0.8125rem] font-medium text-muted-foreground">
+            {typed.includes(" ") ? typed : ""}
+          </span>
+          <span
+            className={cn(
+              "leading-11 font-bold",
+              parseAmountInput(amount) >= 1_000_000_000 ? "text-[1.75rem]" : "text-4xl",
+              amountColor,
+              amount === "" && "opacity-45",
+            )}
+          >
+            {formatVnd(parseAmountInput(amount))}
+          </span>
+        </button>
+        <div className="hidden sm:block" data-amount-field>
           <AmountInput
             value={amount}
-            onChange={(next) => {
-              setAmount(next);
-              applyHint(type, next);
-            }}
+            onChange={changeAmount}
+            ariaLabel="Số tiền"
+            inputClassName={cn(
+              "h-16 text-center text-3xl font-bold md:h-16 md:text-3xl",
+              amountColor,
+            )}
           />
-        </Field>
+        </div>
+
         {type === "transfer" ? (
-          <>
+          <div className="grid grid-cols-1 shrink-0 gap-3 sm:grid-cols-2">
             <WalletSelect
-              label="Ví nguồn"
+              label="Từ ví"
               value={effectiveFromWalletId}
               onChange={setFromWalletId}
               wallets={wallets}
             />
             <WalletSelect
-              label="Ví đích"
+              label="Đến ví"
               value={toWalletId}
               onChange={setToWalletId}
               wallets={wallets}
             />
-          </>
+          </div>
         ) : (
-          <>
-            <WalletSelect
-              label="Tài khoản / Ví"
-              value={effectiveWalletId}
-              onChange={setWalletId}
-              wallets={wallets}
+          <div
+            className="grid shrink-0 grid-cols-4 gap-x-1.5 gap-y-1"
+            role="group"
+            aria-label="Danh mục"
+          >
+            {tiles.map((item) => {
+              const selected = item.id === categoryId;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={selected}
+                  className={cn(tileClass, selected && "border-primary bg-primary-soft")}
+                  onClick={() => {
+                    setCategoryId(item.id);
+                    setCategorySource("user");
+                  }}
+                >
+                  <CategoryIcon icon={item.icon} color={item.color} className="size-10 text-xl [@media(max-height:700px)]:size-8" />
+                  <span className="w-full truncate">{item.name}</span>
+                  {selected && categorySource === "auto" ? (
+                    <span className="absolute top-1.5 right-1.5">
+                      <AutoBadge />
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+            <CategoryTreeSelect
+              categories={categories}
+              value={categoryId}
+              onChange={(next) => {
+                setCategoryId(next);
+                setCategorySource("user");
+              }}
+              trigger={
+                <button type="button" className={tileClass} aria-label="Tất cả danh mục">
+                  <span className="flex size-10 items-center [@media(max-height:700px)]:size-8 justify-center rounded-full bg-muted text-muted-foreground">
+                    <Ellipsis className="size-5" />
+                  </span>
+                  <span>Tất cả</span>
+                </button>
+              }
             />
-            <Field
-              label="Danh mục"
-              adornment={categorySource === "auto" ? <AutoBadge /> : null}
+          </div>
+        )}
+      </div>
+
+      {/* Outside the scrolling part, so wallet and date stay visible on short screens. */}
+      <div className="flex shrink-0 gap-2">
+        {type === "transfer" ? null : (
+          <Select value={effectiveWalletId} onValueChange={setWalletId}>
+            <SelectTrigger
+              aria-label="Ví"
+              className={cn(
+                chipClass,
+                "min-w-0 flex-1 px-3 max-sm:justify-center data-[size=default]:h-11 sm:flex-none sm:px-4 max-sm:[&>svg:last-child]:hidden",
+              )}
             >
-              <CategoryTreeSelect
-                categories={categories}
-                value={categoryId}
-                onChange={(next) => {
-                  setCategoryId(next);
-                  setCategorySource("user");
+              <Wallet className="text-primary max-[370px]:hidden" />
+              <SelectValue placeholder="Chọn ví" />
+            </SelectTrigger>
+            <SelectContent position="popper" align="start">
+              {wallets.map((wallet) => (
+                <SelectItem key={wallet.id} value={wallet.id}>
+                  {wallet.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        <DatePicker
+          value={occurredAt}
+          onChange={(date) => {
+            setOccurredAt(applyDatePart(occurredAt, date));
+            setDateTouched(true);
+          }}
+          trigger={
+            <Button
+              variant="outline"
+              className={cn(chipClass, "gap-1.5 px-3 sm:px-4", type === "transfer" && "flex-1 sm:flex-none")}
+            >
+              <Calendar className="text-primary max-sm:hidden" />
+              <span>
+                {isToday ? "Hôm nay" : `${day}/${month}`}, {formatTime24(occurredAt)}
+              </span>
+            </Button>
+          }
+          footer={
+            <div className="flex items-center justify-between gap-3 border-t p-3">
+              <Label>Giờ</Label>
+              <TimeInput
+                value={formatTime24(occurredAt)}
+                onChange={(time) => {
+                  setOccurredAt(applyTimePart(occurredAt, time));
+                  setDateTouched(true);
                 }}
               />
-            </Field>
-          </>
-        )}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
-          <Field label="Ngày">
-            <DatePicker
-              value={occurredAt}
-              onChange={(date) => setOccurredAt(applyDatePart(occurredAt, date))}
-            />
-          </Field>
-          <Field label="Giờ">
-            <TimeInput
-              value={formatTime24(occurredAt)}
-              onChange={(time) => setOccurredAt(applyTimePart(occurredAt, time))}
-            />
-          </Field>
-        </div>
+            </div>
+          }
+        />
+        <Button
+          variant={panel === "note" || note ? "soft" : "outline"}
+          size="icon"
+          className="text-primary sm:hidden"
+          aria-label="Ghi chú"
+          aria-pressed={panel === "note"}
+          onClick={() => {
+            if (panel === "note") {
+              setPanel("keypad");
+              return;
+            }
+            // Focus within the tap, or iOS does not open its keyboard.
+            flushSync(() => setPanel("note"));
+            noteRef.current?.focus();
+          }}
+        >
+          <Pencil />
+        </Button>
+        <Button
+          variant={panel === "receipts" || receipts.length > 0 ? "soft" : "outline"}
+          size="icon"
+          className="relative text-primary sm:hidden"
+          aria-label={receipts.length > 0 ? `Ảnh hoá đơn (${receipts.length})` : "Ảnh hoá đơn"}
+          aria-pressed={panel === "receipts"}
+          onClick={() => setPanel(panel === "receipts" ? "keypad" : "receipts")}
+        >
+          <Camera />
+          {receipts.length > 0 ? (
+            <span className="absolute -top-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
+              {receipts.length}
+            </span>
+          ) : null}
+        </Button>
+      </div>
+
+      <div className={cn("shrink-0", panel !== "note" && "max-sm:hidden")}>
         <Field label="Ghi chú">
           <Textarea
+            ref={noteRef}
             value={note}
+            aria-label="Ghi chú"
             onChange={(event) => setNote(event.target.value)}
-            rows={3}
+            rows={2}
           />
         </Field>
+      </div>
+      {/* Stays mounted while hidden: leaving it would cancel an upload. */}
+      <div className={cn(
+          "shrink-0 max-sm:max-h-[40dvh] max-sm:overflow-y-auto",
+          panel !== "receipts" && "max-sm:hidden",
+        )}>
         <Field label="Hóa đơn">
           <ImageUpload
             value={receipts}
@@ -338,23 +542,41 @@ export function TransactionSingleForm({
           {extraction.dialog}
         </Field>
       </div>
-      <DialogFooter>
-        <Button variant="outline" onClick={onCancel}>
-          Hủy
-        </Button>
-        <Button onClick={onSubmit} disabled={pending || uploading}>
+
+      <div ref={keypadRef} className={cn("sm:hidden", panel !== "keypad" && "hidden")}>
+        <AmountKeypad onPress={onKeypad} />
+      </div>
+      <div className="flex shrink-0 gap-2">
+        {isEdit ? null : (
+          <Button
+            variant="soft"
+            className="flex-1"
+            onClick={() => void onSubmit(true)}
+            disabled={pending || uploading}
+          >
+            Lưu & thêm
+          </Button>
+        )}
+        <Button
+          className="flex-1"
+          onClick={() => void onSubmit()}
+          disabled={pending || uploading}
+        >
           {pending ? "Đang lưu..." : "Lưu"}
         </Button>
-      </DialogFooter>
-    </>
+      </div>
+    </div>
   );
 }
+
+const tileClass =
+  "relative flex h-[4.5rem] [@media(max-height:700px)]:h-15 min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-transparent px-1 text-center text-xs leading-4 font-medium transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50";
 
 export function AutoBadge() {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Sparkles className="size-3.5 text-amber-500" aria-label="Tự chọn theo số tiền" />
+        <Sparkles className="size-3.5 text-warning" aria-label="Tự chọn theo số tiền" />
       </TooltipTrigger>
       <TooltipContent>Tự chọn theo số tiền</TooltipContent>
     </Tooltip>
@@ -380,7 +602,7 @@ export function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="grid grid-cols-1 gap-1.5">
       <Label className="flex items-center gap-1.5">
         {label}
         {adornment}

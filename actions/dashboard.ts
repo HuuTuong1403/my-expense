@@ -7,9 +7,42 @@ import { listBudgetsAction } from "@/actions/budgets";
 import { Transaction } from "@/models/transaction";
 import { Category } from "@/models/category";
 import { hydrateTransactions } from "@/lib/transaction-query";
-import { currentYearMonth, getPeriodRange } from "@/lib/date-range";
+import { currentYearMonth, getMonthRange, getPeriodRange } from "@/lib/date-range";
+import { fillMonths, monthsEndingAt, type MonthTotalRow } from "@/lib/month-series";
 import { walletInOutMatch, walletMatch } from "@/lib/wallet-filter";
 import type { DashboardSummary, PeriodFilter } from "@/types";
+
+const TREND_MONTHS = 6;
+
+/** Thu/chi of the last six months (Vietnam time), including months with nothing. */
+async function recentMonthlyTrend(
+  uid: mongoose.Types.ObjectId,
+  byWallet: ReturnType<typeof walletMatch>,
+) {
+  const months = monthsEndingAt(currentYearMonth(), TREND_MONTHS);
+  const first = months[0];
+  const rows = await Transaction.aggregate<MonthTotalRow>([
+    {
+      $match: {
+        userId: uid,
+        type: { $in: ["income", "expense"] },
+        ...byWallet,
+        occurredAt: {
+          $gte: getMonthRange(first.year, first.month).from,
+          $lte: getPeriodRange("this-month").to,
+        },
+      },
+    },
+    { $group: { _id: monthGroup, total: { $sum: "$amount" } } },
+  ]);
+  return fillMonths(months, rows);
+}
+
+const monthGroup = {
+  year: { $year: { date: "$occurredAt", timezone: "Asia/Ho_Chi_Minh" } },
+  month: { $month: { date: "$occurredAt", timezone: "Asia/Ho_Chi_Minh" } },
+  type: "$type",
+};
 
 /** walletId "" (or anything not a string) = all wallets. */
 export async function getDashboardSummary(
@@ -22,7 +55,7 @@ export async function getDashboardSummary(
   const range = getPeriodRange("this-month");
   const uid = new mongoose.Types.ObjectId(userId);
 
-  const [recent, incomeAgg, expenseAgg, monthly] = await Promise.all([
+  const [recent, incomeAgg, expenseAgg, monthlyTrend] = await Promise.all([
     Transaction.find({ userId, ...walletInOutMatch(wallet) })
       .sort({ occurredAt: -1, _id: -1 })
       .limit(8)
@@ -49,25 +82,7 @@ export async function getDashboardSummary(
       },
       { $group: { _id: "$categoryId", total: { $sum: "$amount" } } },
     ]),
-    Transaction.aggregate([
-      {
-        $match: {
-          userId: uid,
-          type: { $in: ["income", "expense"] },
-          ...byWallet,
-          occurredAt: {
-            $gte: getPeriodRange("this-year").from,
-            $lte: getPeriodRange("this-year").to,
-          },
-        },
-      },
-      {
-        $group: {
-          _id: { month: { $month: "$occurredAt" }, type: "$type" },
-          total: { $sum: "$amount" },
-        },
-      },
-    ]),
+    recentMonthlyTrend(uid, byWallet),
   ]);
 
   const categories = await Category.find({ userId }).lean();
@@ -89,18 +104,6 @@ export async function getDashboardSummary(
   const monthIncome = incomeAgg.reduce((sum, row) => sum + row.total, 0);
   const monthExpense = expenseAgg.reduce((sum, row) => sum + row.total, 0);
   const budgetsResult = await listBudgetsAction(currentYearMonth());
-  const monthlyTrend = Array.from({ length: 12 }, (_, index) => {
-    const month = index + 1;
-    const income =
-      monthly.find(
-        (item) => item._id.month === month && item._id.type === "income",
-      )?.total ?? 0;
-    const expense =
-      monthly.find(
-        (item) => item._id.month === month && item._id.type === "expense",
-      )?.total ?? 0;
-    return { label: `T${month}`, income, expense };
-  });
 
   return {
     totalAvailable,
@@ -140,7 +143,7 @@ export async function getReportData(
         }
       : {};
 
-  const [incomeAgg, expenseAgg, series] = await Promise.all([
+  const [incomeAgg, expenseAgg, series, recentTrend] = await Promise.all([
     Transaction.aggregate([
       { $match: { userId: uid, type: "income", ...byWallet, ...dateFilter } },
       { $group: { _id: "$categoryId", total: { $sum: "$amount" } } },
@@ -160,16 +163,13 @@ export async function getReportData(
       },
       {
         $group: {
-          _id: {
-            year: { $year: "$occurredAt" },
-            month: { $month: "$occurredAt" },
-            type: "$type",
-          },
+          _id: monthGroup,
           total: { $sum: "$amount" },
         },
       },
       { $sort: { "_id.year": 1, "_id.month": 1 } },
     ]),
+    recentMonthlyTrend(uid, byWallet),
   ]);
 
   const categories = await Category.find({ userId }).lean();
@@ -210,6 +210,7 @@ export async function getReportData(
     incomeByCategory: mapPie(incomeAgg),
     expenseByCategory: mapPie(expenseAgg),
     monthlyTrend: Array.from(keySet.values()),
+    recentTrend,
     totalIncome: monthIncome,
     totalExpense: monthExpense,
     netCashFlow: monthIncome - monthExpense,

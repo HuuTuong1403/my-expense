@@ -92,6 +92,14 @@ export function getPeriodRange(
   return {};
 }
 
+/** A calendar month in Vietnam time, wherever the server runs. */
+export function getMonthRange(year: number, month: number): { from: Date; to: Date } {
+  return {
+    from: vnBoundary(year, month, 1),
+    to: vnBoundary(year, month, daysInMonth(year, month), true),
+  };
+}
+
 export function currentYearMonth(): { year: number; month: number } {
   const { year, month } = vnDateParts();
   return { year, month };

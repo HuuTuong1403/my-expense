@@ -134,22 +134,22 @@ export function TransactionBulkRow({
     <div
       data-paste-scope
       className={cn(
-        "grid gap-2 rounded-lg border p-3 md:rounded-none md:border-0 md:border-b md:p-0 md:py-2",
+        "grid grid-cols-1 gap-2 rounded-xl border bg-card p-3 md:bg-transparent md:rounded-none md:border-0 md:border-b md:p-0 md:py-2",
         BULK_GRID,
         error && "border-destructive bg-destructive/5 md:border-destructive",
       )}
     >
-      <div className="flex rounded-md border p-0.5" role="group" aria-label="Loại">
+      <div className="flex h-11 rounded-full bg-muted p-0.5" role="group" aria-label="Loại">
         {(["expense", "income"] as const).map((type) => (
           <button
             key={type}
             type="button"
             className={cn(
-              "flex-1 rounded px-1.5 py-1 text-xs",
+              "flex-1 rounded-full px-1.5 text-xs font-medium",
               row.type === type
                 ? type === "expense"
-                  ? "bg-rose-600 text-white"
-                  : "bg-emerald-600 text-white"
+                  ? "bg-expense-soft font-semibold text-expense"
+                  : "bg-income-soft font-semibold text-income"
                 : "text-muted-foreground",
             )}
             onClick={() =>
@@ -212,8 +212,7 @@ export function TransactionBulkRow({
           <Button
             type="button"
             variant="outline"
-            size="sm"
-            className={cn("w-full font-normal", !sameDay && "text-amber-600")}
+            className={cn("w-full px-2 text-[0.8125rem] font-normal", !sameDay && "text-warning")}
           >
             {sameDay ? "Ngày chung" : format(row.occurredAt, "dd/MM")}
           </Button>

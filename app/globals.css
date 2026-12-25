@@ -5,6 +5,18 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-foreground: var(--primary-soft-foreground);
+  --color-income: var(--income);
+  --color-income-soft: var(--income-soft);
+  --color-expense: var(--expense);
+  --color-expense-soft: var(--expense-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-hero: var(--hero);
+  --color-hero-foreground: var(--hero-foreground);
+  --color-hero-muted: var(--hero-muted);
+  --color-chart-expense: var(--chart-expense);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
@@ -39,82 +51,106 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  --radius-sm: 0.5rem;
+  --radius-md: 0.625rem;
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.5rem;
+  --radius-4xl: 2rem;
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --background: #f4f7f6;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --secondary: #e8efed;
+  --muted: #e8efed;
+  --accent: #e8efed;
+  --foreground: #10211d;
+  --muted-foreground: #566661;
+  --border: #dce5e2;
+  --input: #dce5e2;
+  --primary: #0f766e;
+  --primary-foreground: #ffffff;
+  --primary-soft: #d5f0eb;
+  --primary-soft-foreground: #0b5850;
+  --income: #15803d;
+  --income-soft: #dcf5e4;
+  --expense: #c81e1e;
+  --expense-soft: #fde5e5;
+  --warning: #a34a07;
+  --warning-soft: #fef0d3;
+  --hero: #0b4f49;
+  --hero-foreground: #ffffff;
+  --hero-muted: #b9deda;
+  --chart-expense: #ea6a0c;
+  --card-foreground: #10211d;
+  --popover-foreground: #10211d;
+  --secondary-foreground: #10211d;
+  --accent-foreground: #10211d;
+  --destructive: #c81e1e;
+  --ring: #0f766e;
+  --chart-1: #15803d;
+  --chart-2: #ea6a0c;
+  --chart-3: #0f766e;
+  --chart-4: #a34a07;
+  --chart-5: #566661;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #10211d;
+  --sidebar-primary: #0f766e;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #d5f0eb;
+  --sidebar-accent-foreground: #0b5850;
+  --sidebar-border: #dce5e2;
+  --sidebar-ring: #0f766e;
+  --radius: 0.75rem;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #0b1412;
+  --card: #14201d;
+  --popover: #14201d;
+  --secondary: #1f2e2a;
+  --muted: #1f2e2a;
+  --accent: #1f2e2a;
+  --foreground: #ecf4f2;
+  --muted-foreground: #9bb0aa;
+  --border: #263733;
+  --input: #2f433e;
+  --primary: #2dd4bf;
+  --primary-foreground: #04211d;
+  --primary-soft: #12403a;
+  --primary-soft-foreground: #8fe9dc;
+  --income: #4ade80;
+  --income-soft: #143a23;
+  --expense: #f87171;
+  --expense-soft: #43201f;
+  --warning: #fbbf24;
+  --warning-soft: #3d2e0b;
+  --hero: #0e3b36;
+  --hero-foreground: #f2fbf9;
+  --hero-muted: #a5cfc9;
+  --chart-expense: #fb923c;
+  --card-foreground: #ecf4f2;
+  --popover-foreground: #ecf4f2;
+  --secondary-foreground: #ecf4f2;
+  --accent-foreground: #ecf4f2;
+  --destructive: #f87171;
+  --ring: #2dd4bf;
+  --chart-1: #4ade80;
+  --chart-2: #fb923c;
+  --chart-3: #2dd4bf;
+  --chart-4: #fbbf24;
+  --chart-5: #9bb0aa;
+  --sidebar: #14201d;
+  --sidebar-foreground: #ecf4f2;
+  --sidebar-primary: #2dd4bf;
+  --sidebar-primary-foreground: #04211d;
+  --sidebar-accent: #12403a;
+  --sidebar-accent-foreground: #8fe9dc;
+  --sidebar-border: #263733;
+  --sidebar-ring: #2dd4bf;
 }
 
 @layer base {
@@ -123,6 +159,11 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-variant-numeric: tabular-nums;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
   }
   html {
     @apply font-sans;
@@ -156,6 +197,38 @@
 .transaction-calendar .fc-toolbar-title {
   font-size: 1rem;
   font-weight: 600;
+}
+
+/* Phones: the month on its own row above the buttons. */
+@media (max-width: 639px) {
+  .transaction-calendar .fc .fc-toolbar {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .transaction-calendar .fc-toolbar-chunk:nth-child(2) {
+    order: -1;
+    width: 100%;
+    text-align: center;
+  }
+  .transaction-calendar .fc-toolbar-chunk {
+    display: flex;
+    justify-content: center;
+  }
+  .transaction-calendar .fc .fc-button {
+    min-height: 2.5rem;
+    padding: 0 0.5rem;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+  .transaction-calendar .fc .fc-toolbar .fc-today-button {
+    margin-left: 0.375rem;
+  }
+  .transaction-calendar .fc-col-header-cell-cushion {
+    padding-inline: 0;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
 }
 
 .transaction-calendar .fc-event,
