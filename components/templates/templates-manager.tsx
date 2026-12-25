@@ -92,8 +92,17 @@ export function TemplatesManager() {
                     color={template.categoryColor || undefined}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[0.9375rem] leading-[1.375rem] font-semibold">
-                      {template.name}
+                    <span className="flex gap-3 text-[0.9375rem] leading-[1.375rem] font-semibold">
+                      <span className="min-w-0 flex-1 truncate">{template.name}</span>
+                      <span
+                        className={cn(
+                          "shrink-0",
+                          template.type === "income" ? "text-income" : "text-expense",
+                        )}
+                      >
+                        {template.type === "income" ? "+" : "-"}
+                        {formatVnd(template.amount)}
+                      </span>
                     </span>
                     <span
                       className={cn(
@@ -108,15 +117,6 @@ export function TemplatesManager() {
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
-                  </span>
-                  <span
-                    className={cn(
-                      "shrink-0 text-[0.9375rem] font-semibold",
-                      template.type === "income" ? "text-income" : "text-expense",
-                    )}
-                  >
-                    {template.type === "income" ? "+" : "-"}
-                    {formatVnd(template.amount)}
                   </span>
                 </button>
                 <DropdownMenu>

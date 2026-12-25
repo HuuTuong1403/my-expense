@@ -83,14 +83,21 @@ function TemplateForm({
     [categoriesQuery.data, type],
   );
   const defaultWallet = useDefaultWallet(wallets);
+  // A wallet or category that is gone counts as not chosen, so the form asks for it.
+  const effectiveWalletId = wallets.some((item) => item.id === walletId)
+    ? walletId
+    : template
+      ? ""
+      : defaultWallet;
+  const effectiveCategoryId = categories.some((item) => item.id === categoryId) ? categoryId : "";
 
   async function onSubmit() {
     const fields = {
       type,
       name,
       amount: parseAmountInput(amount),
-      categoryId,
-      walletId: walletId || (template ? "" : defaultWallet),
+      categoryId: effectiveCategoryId,
+      walletId: effectiveWalletId,
       onHome,
     };
     const saved = await run<{ id: string }>(
@@ -133,11 +140,15 @@ function TemplateForm({
           <AmountInput value={amount} onChange={setAmount} />
         </Field>
         <Field label="Danh mục">
-          <CategoryTreeSelect categories={categories} value={categoryId} onChange={setCategoryId} />
+          <CategoryTreeSelect
+            categories={categories}
+            value={effectiveCategoryId}
+            onChange={setCategoryId}
+          />
         </Field>
         <WalletSelect
           label="Tài khoản / Ví"
-          value={walletId || (template ? "" : defaultWallet)}
+          value={effectiveWalletId}
           onChange={setWalletId}
           wallets={wallets}
         />
