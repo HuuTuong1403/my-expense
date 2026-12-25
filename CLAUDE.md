@@ -57,10 +57,13 @@ Chức năng chính:
 - **Tổng quan (Dashboard)** — tổng số dư khả dụng, tóm tắt thu/chi. Tổng quan và Báo cáo lọc theo ví đang chọn (`lib/wallet-filter.ts`).
 - **Giao dịch** — thu (`income`), chi (`expense`), chuyển ví (`transfer`); dạng danh sách + lịch; bộ lọc theo kỳ (`PeriodFilter`), nhiều danh mục (`categoryIds`) và khoảng tiền (`minAmount`/`maxAmount`, `lib/amount-range.ts`); thêm nhiều giao dịch cùng lúc (dạng bảng); ô số tiền nhận phép tính (`lib/amount-expression.ts`, vd `50k+20k`); gợi ý danh mục theo số tiền từ lịch sử (`lib/category-hint.ts`); mặc định ví đang chọn / ví dùng lần cuối; sửa hàng loạt danh mục, ngày, ghi chú cho các dòng đã tick; đính kèm tối đa 5 ảnh hoá đơn (Cloudinary, kéo thả / dán ảnh; lưu `receipts[]`; xem bằng carousel có zoom/tải ảnh); đọc số tiền/ngày/cửa hàng từ ảnh hoá đơn hoặc ảnh chuyển khoản bằng Claude (30 lượt/user/ngày; chuyển khoản cho người → danh mục chi "Chuyển tiền" + ghi chú "Chuyển tiền đến …", chuyển khoản trả điện/nước/internet/điện thoại/truyền hình → "Hóa đơn"; nhận tiền từ người khác → tự đổi sang thu nhập + danh mục thu "Ngân hàng" + ghi chú "… chuyển tiền", không cộng chung ảnh thu với ảnh chi; danh mục tạo nếu chưa có); import/export Excel.
 - **Giao dịch định kỳ** — thu/chi lặp theo tuần, tháng, năm; mỗi khoản chọn "Tự ghi" hoặc "Nhắc để xác nhận". Ghi bù khi mở app (`components/recurring/recurring-runner.tsx`), cron Vercel mỗi ngày là lớp phụ (`vercel.json`); cả hai gọi `runDueRules` (`lib/recurring-runner.ts`). Mỗi kỳ chỉ ghi một lần nhờ dịch `nextDate` có điều kiện trong transaction + index unique `{recurringId, recurringDate}`. Ngày của kỳ là chuỗi `YYYY-MM-DD` giờ VN (`lib/recurrence.ts`). Ví/danh mục đang dùng cho khoản định kỳ không lưu trữ/xoá được.
+- **Mẫu ghi nhanh** — khoản thu/chi hay lặp, chạm là ghi ngay với giờ hiện tại, có "Hoàn tác" (`actions/templates.ts`, `components/templates/`); tối đa 30 mẫu, 3 mẫu hiện ở Tổng quan. Mẫu **không** chặn xoá ví/danh mục: khi đó `broken: true` ("Cần sửa") và không ghi được. "Ghi với số khác" mở form thêm đã điền sẵn qua `useAddTransactionFrom()`.
+- **Hoàn tác khi xoá giao dịch** — bản đã xoá giữ 1 ngày trong `deletedtransactions` để khôi phục (`lib/deleted-transactions.ts`). Xoá giao dịch của người dùng phải qua `deleteTransactions`, **không** gọi `destroyReceipt` trực tiếp: ảnh chỉ bị xoá khi bản lưu hết hạn (dọn lúc mở app và trong cron). Thông báo có nút hoàn tác: `components/undo-toast.ts`.
+- **Cài lên màn hình chính** — `app/manifest.ts`, icon sinh bằng `node scripts/generate-icons.mjs`, thẻ cài ở trang "Thêm" (`components/layout/install-card.tsx`). `proxy.ts` phải cho qua `manifest.webmanifest`.
 - **Ví** — loại `cash | bank | ewallet | credit | savings`; số dư ban đầu/hiện tại, có/không tính vào tổng, kéo thả sắp xếp, lưu trữ (archive).
 - **Sổ tiết kiệm** — mở sổ, gửi thêm, rút, tất toán, xoá (xoá cả giao dịch liên quan và hoàn lại số dư ví) (`lib/savings.ts`, `actions/savings.ts`).
 - **Danh mục** — thu/chi, dạng cây (cha–con), icon & màu; dữ liệu mặc định được seed khi user vào app (`lib/seed-defaults.ts`).
-- **Ngân sách** — đặt ngân sách theo danh mục theo tháng, theo dõi đã chi.
+- **Ngân sách** — đặt ngân sách theo danh mục theo tháng, theo dõi đã chi; "Dùng lại" chép từ tháng gần nhất có ngân sách (trong 12 tháng) vào danh mục chưa đặt, không ghi đè (`lib/budget-copy.ts`).
 - **Báo cáo** — biểu đồ Highcharts.
 - **Cài đặt** — theme (light/dark/system), bật/tắt đăng nhập sinh trắc học (WebAuthn).
 - **Xác thực** — đăng ký, đăng nhập (email/mật khẩu hoặc WebAuthn), quên/đặt lại mật khẩu.
@@ -92,8 +95,8 @@ app/
 ├── (app)/                   # Trang cần đăng nhập, bọc bởi AppShell
 │   ├── layout.tsx           # Kiểm tra session, seed dữ liệu, nạp ví
 │   ├── page.tsx             # Dashboard "/"
-│   ├── transactions/ wallets/ savings/ categories/ budgets/ recurring/ reports/ settings/
-│   ├── more/                # tab "Thêm" trên mobile: lối vào Ví, Sổ tiết kiệm, Định kỳ, Báo cáo, Danh mục, Excel, Cài đặt
+│   ├── transactions/ wallets/ savings/ categories/ budgets/ recurring/ templates/ reports/ settings/
+│   ├── more/                # tab "Thêm" trên mobile: lối vào Ví, Sổ tiết kiệm, Định kỳ, Báo cáo, Mẫu ghi nhanh, Danh mục, Excel, Cài đặt, cài app
 │   ├── loading.tsx, error.tsx
 └── api/
     ├── auth/[...nextauth]/  # NextAuth handlers
@@ -106,19 +109,19 @@ components/
 ├── ui/                      # shadcn/ui primitives ĐÃ chỉnh theo thiết kế (nút cao 44–48px, dialog trượt từ dưới lên trên mobile, button variant "soft") — đừng ghi đè bằng shadcn CLI
 ├── layout/                  # app-shell (sidebar desktop + bottom-nav mobile), page-header (tiêu đề + nút của mỗi trang), more-view, nav-links (NAV_ITEMS), add-transaction-context (mở form thêm từ mọi nơi)
 ├── providers.tsx            # SessionProvider, QueryClientProvider, ThemeProvider, TooltipProvider, Toaster
-├── <feature>/               # auth, dashboard, transactions, wallets, savings, categories, budgets, recurring, reports, settings
+├── <feature>/               # auth, dashboard, transactions, wallets, savings, categories, budgets, recurring, templates, reports, settings
 │                            #   *-manager.tsx / *-list.tsx: màn hình chính; *-dialog.tsx: form tạo/sửa
 │                            #   *-inner.tsx: phần nặng (Highcharts, FullCalendar) load bằng next/dynamic
 ├── wallets/selected-wallet-context.tsx  # context ví đang chọn (dùng chung toàn app)
 └── amount-input, date-picker, date-range-picker, time-input, icon-picker,
     category-tree-select, category-multi-select, image-upload, receipt-viewer,
-    confirm-dialog, app-icon, category-icon, section-title, summary-strip, hero-total, period-chip   # component dùng chung
+    confirm-dialog, app-icon, category-icon, section-title, summary-strip, hero-total, period-chip, undo-toast, use-action (chạy action + toast + làm mới)   # component dùng chung
 
-actions/      # Server Actions theo domain (auth, wallets, transactions, categories, budgets, savings, recurring, dashboard, settings)
-models/       # Mongoose models: user, wallet, transaction, category, budget, savings-account, recurring-rule, receipt-ocr-usage
+actions/      # Server Actions theo domain (auth, wallets, transactions, categories, budgets, savings, recurring, templates, dashboard, settings)
+models/       # Mongoose models: user, wallet, transaction, category, budget, savings-account, recurring-rule, quick-template, deleted-transaction, receipt-ocr-usage
 lib/          # mongodb, session, serialize, balance, savings, format, date-range, excel, icons, webauthn, seed-defaults, utils (cn),
               # webauthn-rp, app-url, mail (nodemailer), icon-groups (icon theo nhóm + từ khoá tiếng Việt), cloudinary, receipt-image, receipt-ocr, mongo-errors, amount-expression, category-hint, category-selection, default-wallet,
-              # bulk-rows, bulk-edit, transaction-query, recurrence, recurring-runner, keypad (bàn phím số), budget-plan, category-share, month-series, category-grid (+ *.test.ts cạnh file nguồn)
+              # bulk-rows, bulk-edit, transaction-query, recurrence, recurring-runner, keypad (bàn phím số), budget-plan, budget-copy, money-references (kiểm tra ví/danh mục dùng được), deleted-transactions, install-target, category-share, month-series, category-grid (+ *.test.ts cạnh file nguồn)
 lib/validations/  # Zod schema validate input của Server Actions
 tests/integration/  # test cần MongoDB (replica set tạm)
 hooks/        # use-debounce
