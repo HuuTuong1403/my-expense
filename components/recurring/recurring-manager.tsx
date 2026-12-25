@@ -15,7 +15,6 @@ import { RecurringConfirmDialog } from "@/components/recurring/recurring-confirm
 import { RecurringDialog } from "@/components/recurring/recurring-dialog";
 import {
   recordedMessage,
-  useRecurringAction,
   useRecurringOverview,
 } from "@/components/recurring/use-recurring-action";
 import { SectionTitle } from "@/components/section-title";
@@ -29,6 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAction } from "@/components/use-action";
 import { keyToLocalDate } from "@/lib/date-range";
 import { formatDate, formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -47,7 +47,7 @@ const ISSUE_LABEL = {
 
 export function RecurringManager() {
   const query = useRecurringOverview();
-  const { pending, run } = useRecurringAction();
+  const { pending, run } = useAction();
   const [form, setForm] = useState<{ open: boolean; rule: RecurringRuleClient | null }>({
     open: false,
     rule: null,

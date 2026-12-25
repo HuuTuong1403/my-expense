@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Calendar, Camera, Ellipsis, Pencil, Sparkles, Wallet } from "lucide-react";
 import { toast } from "sonner";
+import type { TransactionPrefill } from "@/components/layout/add-transaction-context";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -72,34 +73,38 @@ const KEYBOARD: Record<string, KeypadKey> = {
 
 interface TransactionSingleFormProps {
   transaction?: TransactionClient | null;
+  /** Starting values of a new transaction. */
+  prefill?: TransactionPrefill | null;
   onDone: () => void;
 }
 
 export function TransactionSingleForm({
   transaction,
+  prefill,
   onDone,
 }: TransactionSingleFormProps) {
   const queryClient = useQueryClient();
+  const initial = transaction ?? prefill;
   const [type, setType] = useState<TransactionType>(
-    transaction?.type ?? "expense",
+    initial?.type ?? "expense",
   );
   const [amount, setAmount] = useState<number | "">(
-    transaction ? transaction.amount : "",
+    initial ? initial.amount : "",
   );
   // "" means "use the default wallet" when creating.
-  const [walletId, setWalletId] = useState(transaction?.walletId ?? "");
+  const [walletId, setWalletId] = useState(initial?.walletId ?? "");
   const [fromWalletId, setFromWalletId] = useState(
     transaction?.fromWalletId ?? "",
   );
   const [toWalletId, setToWalletId] = useState(transaction?.toWalletId ?? "");
-  const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? "");
+  const [categoryId, setCategoryId] = useState(initial?.categoryId ?? "");
   const [categorySource, setCategorySource] = useState<CategorySource>(
-    transaction?.categoryId ? "user" : null,
+    initial?.categoryId ? "user" : null,
   );
   const [occurredAt, setOccurredAt] = useState(
     () => new Date(transaction?.occurredAt ?? Date.now()),
   );
-  const [note, setNote] = useState(transaction?.note ?? "");
+  const [note, setNote] = useState(initial?.note ?? "");
   const [receipts, setReceipts] = useState<ReceiptImage[]>(
     () => transaction?.receipts ?? [],
   );
@@ -111,6 +116,8 @@ export function TransactionSingleForm({
     transaction ? "note" : "keypad",
   );
   const [draft, setDraft] = useState("");
+  // A prefilled amount is there to be changed: the first digit replaces it.
+  const [replaceAmount, setReplaceAmount] = useState(Boolean(prefill));
   const [dateTouched, setDateTouched] = useState(false);
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const keypadRef = useRef<HTMLDivElement>(null);
@@ -228,7 +235,9 @@ export function TransactionSingleForm({
   }
 
   function onKeypad(key: KeypadKey) {
-    const next = pressKey(keypadText(draft, amount), key);
+    const current = replaceAmount && /^\d+$/.test(key) ? "" : keypadText(draft, amount);
+    const next = pressKey(current, key);
+    setReplaceAmount(false);
     setDraft(next);
     changeAmount(keypadValue(next));
   }

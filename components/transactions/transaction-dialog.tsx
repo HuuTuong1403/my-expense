@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { X } from "lucide-react";
+import type { TransactionPrefill } from "@/components/layout/add-transaction-context";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -26,15 +27,18 @@ interface TransactionDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   transaction?: TransactionClient | null;
+  /** Starts a new transaction with these values, always in the single form. */
+  prefill?: TransactionPrefill | null;
 }
 
 export function TransactionDialog({
   open,
   onOpenChange,
   transaction,
+  prefill,
 }: TransactionDialogProps) {
   const [mode, setMode] = useState<DialogMode>(readMode);
-  const bulk = !transaction && mode === "bulk";
+  const bulk = !transaction && !prefill && mode === "bulk";
 
   function switchMode(next: DialogMode) {
     setMode(next);
@@ -59,6 +63,9 @@ export function TransactionDialog({
           if (input && input.offsetParent !== null) {
             event.preventDefault();
             input.focus();
+            if (prefill) {
+              input.select();
+            }
           }
         }}
         onPointerDownOutside={(event) => {
@@ -81,7 +88,7 @@ export function TransactionDialog({
           <DialogTitle className="min-w-0 flex-1 truncate pr-0 text-[1.0625rem]">
             {transaction ? "Sửa giao dịch" : "Thêm giao dịch"}
           </DialogTitle>
-          {transaction ? null : (
+          {transaction || prefill ? null : (
             <Button
               variant="link"
               className="-mr-2 px-2 text-[0.8125rem] font-medium"
@@ -102,6 +109,7 @@ export function TransactionDialog({
           <TransactionSingleForm
             key={transaction?.id ?? "new"}
             transaction={transaction}
+            prefill={prefill}
             onDone={() => onOpenChange(false)}
           />
         )}

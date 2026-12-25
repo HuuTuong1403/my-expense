@@ -8,7 +8,6 @@ import { listWallets } from "@/actions/wallets";
 import { AmountInput, parseAmountInput } from "@/components/amount-input";
 import { CategoryTreeSelect } from "@/components/category-tree-select";
 import { DatePicker } from "@/components/date-picker";
-import { useRecurringAction } from "@/components/recurring/use-recurring-action";
 import {
   Field,
   WalletSelect,
@@ -25,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAction } from "@/components/use-action";
 import { keyToLocalDate, localDateToKey } from "@/lib/date-range";
 import { describeSchedule } from "@/lib/recurrence";
 import type {
@@ -74,7 +74,7 @@ function RecurringForm({
   today: string;
   onClose: () => void;
 }) {
-  const { pending, run } = useRecurringAction();
+  const { pending, run } = useAction();
   const [type, setType] = useState<CategoryKind>(rule?.type ?? "expense");
   const [name, setName] = useState(rule?.name ?? "");
   const [amount, setAmount] = useState<number | "">(rule?.amount ?? "");

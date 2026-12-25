@@ -11,6 +11,7 @@ import { RecurringPendingCard } from "@/components/recurring/recurring-pending-c
 import { CategoryShareCard } from "@/components/reports/category-share-card";
 import { TrendCard } from "@/components/reports/trend-card";
 import { SectionTitle, sectionLinkClass } from "@/components/section-title";
+import { QuickRecordSection } from "@/components/templates/quick-record-section";
 import { TransactionRow } from "@/components/transactions/transaction-row";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -82,6 +83,9 @@ export function DashboardView({ data: initialData }: DashboardViewProps) {
         <div className="contents xl:block xl:space-y-5">
           <div className="order-2 empty:hidden">
             <RecurringPendingCard />
+          </div>
+          <div className="order-3 empty:hidden">
+            <QuickRecordSection />
           </div>
           <div className="order-3 empty:hidden">
             <DailyBudgetCard items={data.budgets} year={year} month={month} />

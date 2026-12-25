@@ -7,10 +7,10 @@ import { confirmRecurringAction } from "@/actions/recurring";
 import { RecurringConfirmDialog } from "@/components/recurring/recurring-confirm-dialog";
 import {
   recordedMessage,
-  useRecurringAction,
   useRecurringOverview,
 } from "@/components/recurring/use-recurring-action";
 import { Button } from "@/components/ui/button";
+import { useAction } from "@/components/use-action";
 import { keyToLocalDate } from "@/lib/date-range";
 import { formatDate, formatVnd } from "@/lib/format";
 import type { RecurringRuleClient } from "@/types";
@@ -18,7 +18,7 @@ import type { RecurringRuleClient } from "@/types";
 /** The oldest period waiting for confirmation, on the dashboard. */
 export function RecurringPendingCard() {
   const { data } = useRecurringOverview();
-  const { pending, run } = useRecurringAction();
+  const { pending, run } = useAction();
   const [editing, setEditing] = useState<RecurringRuleClient | null>(null);
 
   const waiting = data?.rules.filter((rule) => rule.pendingCount > 0) ?? [];

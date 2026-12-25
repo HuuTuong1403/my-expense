@@ -4,7 +4,7 @@ import { useState } from "react";
 import { confirmRecurringAction } from "@/actions/recurring";
 import { AmountInput, parseAmountInput } from "@/components/amount-input";
 import { DatePicker } from "@/components/date-picker";
-import { recordedMessage, useRecurringAction } from "@/components/recurring/use-recurring-action";
+import { recordedMessage } from "@/components/recurring/use-recurring-action";
 import { Field, isNestedOverlay } from "@/components/transactions/transaction-single-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useAction } from "@/components/use-action";
 import { keyToLocalDate, localDateToKey } from "@/lib/date-range";
 import { formatDate } from "@/lib/format";
 import type { RecurringRuleClient } from "@/types";
@@ -62,7 +63,7 @@ function ConfirmForm({
   today: string;
   onClose: () => void;
 }) {
-  const { pending, run } = useRecurringAction();
+  const { pending, run } = useAction();
   const [amount, setAmount] = useState<number | "">(rule.amount);
   const [occurredDate, setOccurredDate] = useState(rule.nextDate);
 

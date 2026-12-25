@@ -12,6 +12,7 @@ import {
   Settings,
   Tags,
   Wallet,
+  Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +21,7 @@ export const NAV_ITEMS = [
   { href: "/transactions", label: "Giao dịch", icon: ArrowLeftRight },
   { href: "/budgets", label: "Ngân sách", icon: PiggyBank },
   { href: "/recurring", label: "Định kỳ", icon: Repeat },
+  { href: "/templates", label: "Mẫu ghi nhanh", icon: Zap },
   { href: "/reports", label: "Báo cáo", icon: ChartPie },
   { href: "/wallets", label: "Ví", icon: Wallet },
   { href: "/savings", label: "Sổ tiết kiệm", icon: Landmark },

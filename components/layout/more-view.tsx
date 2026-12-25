@@ -12,12 +12,14 @@ import {
   Settings,
   Tags,
   Wallet,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 import { listSavingsAccountsAction } from "@/actions/savings";
 import { PageHeader } from "@/components/layout/page-header";
 import { useRecurringOverview } from "@/components/recurring/use-recurring-action";
 import { SectionTitle } from "@/components/section-title";
+import { useTemplates } from "@/components/templates/use-templates";
 import { ExcelDialog } from "@/components/transactions/excel-dialog";
 import { Card } from "@/components/ui/card";
 import { useSelectedWallet } from "@/components/wallets/selected-wallet-context";
@@ -25,6 +27,7 @@ import { useSelectedWallet } from "@/components/wallets/selected-wallet-context"
 export function MoreView() {
   const { wallets } = useSelectedWallet();
   const recurring = useRecurringOverview();
+  const templates = useTemplates();
   const savings = useQuery({
     queryKey: ["savings-accounts"],
     queryFn: async () => {
@@ -63,6 +66,12 @@ export function MoreView() {
       </Card>
       <SectionTitle title="Thiết lập" />
       <Card className="gap-0 py-1">
+        <MoreRow
+          href="/templates"
+          icon={Zap}
+          label="Mẫu ghi nhanh"
+          detail={templates.data?.length ? `${templates.data.length} mẫu` : undefined}
+        />
         <MoreRow href="/categories" icon={Tags} label="Danh mục" />
         <MoreRow
           icon={FileSpreadsheet}
