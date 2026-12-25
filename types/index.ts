@@ -5,6 +5,10 @@ export type WalletType = "cash" | "bank" | "ewallet" | "credit" | "savings";
 export type SavingsAccountStatus = "active" | "closed";
 export type CategoryKind = "income" | "expense";
 export type TransactionType = "income" | "expense" | "transfer";
+export type RecurringFrequency = "week" | "month" | "year";
+export type RecurringMode = "auto" | "confirm";
+export type RecurringStatus = "active" | "paused";
+export type RecurringIssue = "wallet" | "category" | null;
 export type PeriodFilter =
   | "this-month"
   | "last-month"
