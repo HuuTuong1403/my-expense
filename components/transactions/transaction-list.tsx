@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useInfiniteQuery,
-  useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -12,7 +11,6 @@ import { CalendarDays, Ellipsis, List, Search, SlidersHorizontal, X } from "luci
 import { toast } from "sonner";
 import { listCategories } from "@/actions/categories";
 import {
-  deleteTransactionsAction,
   getTransactionTotalsAction,
   listTransactionIdsByDayAction,
   listTransactionsAction,
@@ -46,6 +44,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useSelectedWallet } from "@/components/wallets/selected-wallet-context";
 import { WalletSwitcher } from "@/components/wallets/wallet-switcher";
+import { useUndoableDelete } from "@/components/transactions/use-undoable-delete";
 import { useDebounce } from "@/hooks/use-debounce";
 import { toVnDateKey } from "@/lib/date-range";
 import { formatDayLabel, formatVnd } from "@/lib/format";
@@ -166,20 +165,7 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
     return () => observer.disconnect();
   }, [listQuery, view]);
 
-  const deleteMutation = useMutation({
-    mutationFn: async (ids: string[]) => {
-      const result = await deleteTransactionsAction({ ids });
-      if (!result.success) {
-        throw new Error(result.error);
-      }
-    },
-    onSuccess: async () => {
-      toast.success("Đã xóa giao dịch");
-      setSelected([]);
-      await queryClient.invalidateQueries();
-    },
-    onError: (error: Error) => toast.error(error.message),
-  });
+  const { pending: deleting, remove } = useUndoableDelete();
 
   const allSelected = items.length > 0 && items.every((item) => selected.includes(item.id));
 
@@ -438,7 +424,7 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
             </Button>
             <Button
               variant="destructive"
-              disabled={deleteMutation.isPending}
+              disabled={deleting}
               onClick={() => setConfirmOpen(true)}
             >
               Xóa
@@ -482,10 +468,14 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Xóa giao dịch đã chọn?"
-        description={`Bạn đang xóa ${selected.length} giao dịch (kể cả cả ngày đã chọn). Số dư ví sẽ được hoàn lại.`}
+        description={`Bạn đang xóa ${selected.length} giao dịch. Số dư ví sẽ được hoàn lại.`}
         confirmLabel="Xóa"
         destructive
-        onConfirm={() => deleteMutation.mutate(selected)}
+        onConfirm={async () => {
+          if (await remove(selected)) {
+            setSelected([]);
+          }
+        }}
       />
       <ReceiptViewer
         images={viewer.images}
