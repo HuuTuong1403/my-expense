@@ -9,7 +9,9 @@ import { Installment, type IInstallment } from "@/models/installment";
 import type { InstallmentDoc } from "@/lib/installment-records";
 import type { RuleDoc } from "@/lib/recurring-runner";
 import { QuickTemplate } from "@/models/quick-template";
+import { PushSubscription } from "@/models/push-subscription";
 import { RecurringRule, type IRecurringRule } from "@/models/recurring-rule";
+import { ReminderLog } from "@/models/reminder-log";
 import { Transaction } from "@/models/transaction";
 import { Wallet } from "@/models/wallet";
 
@@ -19,7 +21,7 @@ export async function startDb(): Promise<void> {
   uri.pathname = `/test-${randomUUID()}`;
   process.env.MONGODB_URI = uri.toString();
   await connectDB();
-  for (const model of [Wallet, Category, Transaction, RecurringRule, DeletedTransaction, QuickTemplate, Budget, Installment]) {
+  for (const model of [Wallet, Category, Transaction, RecurringRule, DeletedTransaction, QuickTemplate, Budget, Installment, PushSubscription, ReminderLog]) {
     await model.createCollection();
     await model.syncIndexes();
   }

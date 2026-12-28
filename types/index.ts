@@ -243,3 +243,9 @@ export interface DashboardSummary {
   incomeByCategory: { name: string; value: number; color: string }[];
   monthlyTrend: { label: string; income: number; expense: number }[];
 }
+
+export interface PushStatusClient {
+  /** Null when push is not configured on the server. */
+  publicKey: string | null;
+  registered: boolean;
+}
