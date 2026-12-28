@@ -174,8 +174,7 @@ export function SettingsForm({ theme, biometricEnabled, email, name }: SettingsF
         variant="destructive"
         className="w-full sm:w-auto"
         onClick={async () => {
-          await disablePushOnThisDevice();
-          await logoutAction();
+          await logoutAction(await disablePushOnThisDevice());
           router.push("/login");
           router.refresh();
         }}

@@ -2,13 +2,18 @@
 
 import Link from "next/link";
 import { Bell } from "lucide-react";
-import { PUSH_DESCRIPTION, PUSH_NEEDS_INSTALL, usePush } from "@/components/push/use-push";
+import {
+  PUSH_DESCRIPTION,
+  PUSH_ENABLING,
+  PUSH_NEEDS_INSTALL,
+  usePush,
+} from "@/components/push/use-push";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
 /** Suggests turning on reminders while this device does not have them. */
 export function PushInvite() {
-  const { state, pending, enable } = usePush();
+  const { state, pending, enabling, enable } = usePush();
 
   if (state !== "off" && state !== "needs-install") {
     return null;
@@ -29,7 +34,7 @@ export function PushInvite() {
             disabled={pending}
             onClick={() => void enable()}
           >
-            Bật thông báo
+            {enabling ? PUSH_ENABLING : "Bật thông báo"}
           </Button>
         ) : (
           <Button variant="soft" className="w-full sm:w-auto" asChild>

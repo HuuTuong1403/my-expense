@@ -1,6 +1,7 @@
 import { sendNotification } from "web-push";
 import { appOrigin } from "@/lib/app-url";
 import type { PushMessage } from "@/lib/reminders";
+import { withTimeLimit } from "@/lib/time-limit";
 
 export interface PushTarget {
   endpoint: string;
@@ -49,27 +50,6 @@ export function isPushEndpoint(value: string): boolean {
   );
 }
 
-/**
- * A wall-clock limit on one send. web-push's `timeout` only covers an idle
- * socket, and its promise never settles if the connection drops after the
- * response headers or the body trickles in.
- */
-async function withinSendLimit(sending: Promise<unknown>): Promise<void> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(Object.assign(new Error("Send timed out"), { code: "SEND_TIMEOUT" })),
-      SEND_LIMIT_MS,
-    );
-  });
-  try {
-    // race() also handles a rejection that arrives after the limit.
-    await Promise.race([sending, limit]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /** Never throws. The endpoint is a secret address and is never logged. */
 export async function sendPush(target: PushTarget, message: PushMessage): Promise<SendResult> {
   const vapidDetails = vapidConfig();
@@ -77,12 +57,17 @@ export async function sendPush(target: PushTarget, message: PushMessage): Promis
     return "failed";
   }
   try {
-    await withinSendLimit(
+    // A wall-clock limit: web-push's `timeout` only covers an idle socket, and its
+    // promise never settles if the connection drops after the response headers or
+    // the body trickles in.
+    await withTimeLimit(
       sendNotification(target, JSON.stringify(message), {
         TTL: 86_400,
         timeout: SEND_LIMIT_MS,
         vapidDetails,
       }),
+      SEND_LIMIT_MS,
+      "SEND_TIMEOUT",
     );
     return "sent";
   } catch (error) {

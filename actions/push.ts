@@ -1,6 +1,7 @@
 "use server";
 
 import { vapidConfig } from "@/lib/push";
+import { removePushDevice } from "@/lib/push-devices";
 import { fail, ok, requireUserId } from "@/lib/session";
 import {
   pushEndpointSchema,
@@ -56,6 +57,6 @@ export async function removePushSubscriptionAction(input: unknown) {
     return fail(INVALID);
   }
   const userId = await requireUserId();
-  await PushSubscription.deleteOne({ userId, endpoint: parsed.data.endpoint });
+  await removePushDevice(userId, parsed.data.endpoint);
   return ok();
 }

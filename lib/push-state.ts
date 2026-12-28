@@ -11,6 +11,23 @@ interface PushStateInput {
   registered: boolean;
 }
 
+/**
+ * Whether a subscription was made with the server's current VAPID key; with any
+ * other key every send fails. A browser that hides the key counts as matching.
+ */
+export function matchesServerKey(
+  subscriptionKey: ArrayBuffer | null | undefined,
+  publicKey: string,
+): boolean {
+  if (!subscriptionKey) {
+    return true;
+  }
+  const base64 = btoa(String.fromCharCode(...new Uint8Array(subscriptionKey)));
+  const base64url = (value: string) =>
+    value.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return base64url(base64) === base64url(publicKey);
+}
+
 /** What to offer on this device for reminder notifications. */
 export function pushState(input: PushStateInput): PushState {
   if (!input.configured) {

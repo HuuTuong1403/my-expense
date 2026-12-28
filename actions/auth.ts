@@ -14,7 +14,10 @@ import {
   registerSchema,
   resetPasswordSchema,
 } from "@/lib/validations/auth";
+import { pushEndpointSchema } from "@/lib/validations/push";
+import { removePushDevice } from "@/lib/push-devices";
 import { fail, ok, requireUserId } from "@/lib/session";
+import { withTimeLimit } from "@/lib/time-limit";
 import { signIn, signOut } from "@/auth";
 import { AuthError } from "next-auth";
 
@@ -85,7 +88,33 @@ export async function loginWithPasskeyAction(input: { email: string; webauthnTok
   }
 }
 
-export async function logoutAction() {
+const DEVICE_REMOVAL_LIMIT_MS = 3_000;
+
+/** Best effort: a slow or unreachable database must not keep anyone logged in. */
+async function forgetDevice(pushEndpoint: string): Promise<void> {
+  const parsed = pushEndpointSchema.safeParse({ endpoint: pushEndpoint });
+  if (!parsed.success) {
+    return;
+  }
+  // requireUserId() also connects to the database, so it counts towards the limit.
+  const removal = async () => removePushDevice(await requireUserId(), parsed.data.endpoint);
+  try {
+    await withTimeLimit(removal(), DEVICE_REMOVAL_LIMIT_MS);
+  } catch (error) {
+    // The message is left out: it could contain the endpoint, a secret address.
+    const { code, name } = error as { code?: string | number; name?: string };
+    console.error("[push] device not removed at logout", code ?? name);
+  }
+}
+
+/**
+ * Takes the push endpoint of this device because the client runs Server Actions
+ * one at a time: a separate removal that hangs would hold up the logout too.
+ */
+export async function logoutAction(pushEndpoint?: string) {
+  if (pushEndpoint !== undefined) {
+    await forgetDevice(pushEndpoint);
+  }
   await signOut({ redirect: false });
   return ok();
 }
