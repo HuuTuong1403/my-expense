@@ -360,7 +360,7 @@ export async function deleteTransactionsAction(input: unknown) {
 const RESTORE_ERROR = {
   gone: "Không còn hoàn tác được",
   reference: "Ví hoặc danh mục của giao dịch đã bị xóa",
-  duplicate: "Kỳ định kỳ này đã được ghi lại",
+  duplicate: "Kỳ này đã được ghi lại",
 };
 
 /** Undoes one delete, see `deleteTransactionsAction`. */

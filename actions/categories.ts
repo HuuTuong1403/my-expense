@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { fail, ok, requireUserId } from "@/lib/session";
 import { serializeDoc, serializeMany } from "@/lib/serialize";
 import { Category } from "@/models/category";
+import { Installment } from "@/models/installment";
 import { RecurringRule } from "@/models/recurring-rule";
 import { Transaction } from "@/models/transaction";
 import {
@@ -126,6 +127,16 @@ export async function deleteCategoryAction(id: string) {
   if (rules > 0) {
     return fail(
       `Danh mục đang dùng cho ${rules} khoản định kỳ. Hãy đổi danh mục hoặc xóa các khoản đó trước.`,
+    );
+  }
+  const plans = await Installment.countDocuments({
+    userId,
+    categoryId: { $in: [id, ...childIds] },
+    status: "active",
+  });
+  if (plans > 0) {
+    return fail(
+      `Danh mục đang dùng cho ${plans} khoản trả góp. Hãy đổi danh mục hoặc xóa các khoản đó trước.`,
     );
   }
   const used = await Transaction.exists({ userId, categoryId: id });

@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { Wallet } from "@/models/wallet";
 import { Category } from "@/models/category";
+import { INSTALLMENT_CATEGORY } from "@/lib/installment";
 import {
   BANK_CATEGORY,
   TRANSFER_CATEGORY,
@@ -70,6 +71,12 @@ const DEFAULT_CATEGORIES: SeedCategory[] = [
     color: "#14b8a6",
   },
   { name: "Hóa đơn", kind: "expense", icon: "MdReceipt", color: "#a855f7" },
+  {
+    name: INSTALLMENT_CATEGORY.name,
+    kind: "expense",
+    icon: INSTALLMENT_CATEGORY.icon,
+    color: INSTALLMENT_CATEGORY.color,
+  },
   {
     name: TRANSFER_CATEGORY.name,
     kind: "expense",

@@ -91,6 +91,41 @@ export interface TransactionClient {
   updatedAt: string;
 }
 
+export interface InstallmentClient {
+  id: string;
+  name: string;
+  totalAmount: number;
+  months: number;
+  monthlyFee: number;
+  startDate: string;
+  endDate: string;
+  paidCount: number;
+  walletId: string;
+  categoryId: string;
+  status: InstallmentStatus;
+  settledDate: string | null;
+  /** null when completed. */
+  nextDate: string | null;
+  nextAmount: number;
+  remainingPrincipal: number;
+  remainingTotal: number;
+  /** Due periods waiting for confirmation. */
+  pendingCount: number;
+  /** Has transactions, so amount, months and start date cannot change. */
+  locked: boolean;
+  walletName?: string;
+  categoryName?: string;
+  categoryIcon?: string;
+  categoryColor?: string;
+}
+
+export interface InstallmentOverview {
+  today: string;
+  items: InstallmentClient[];
+  remainingTotal: number;
+  nextTotal: number;
+}
+
 export interface RecurringRuleClient {
   id: string;
   name: string;

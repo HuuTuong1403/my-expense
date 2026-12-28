@@ -1,15 +1,7 @@
 import { z } from "zod";
-import { objectId, positiveAmount } from "@/lib/validations/fields";
+import { dateKey, objectId, positiveAmount } from "@/lib/validations/fields";
 
 export const RECURRING_MAX_RULES = 100;
-
-const dateKey = z
-  .string({ error: "Ngày không hợp lệ" })
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày không hợp lệ")
-  .refine((value) => {
-    const date = new Date(`${value}T00:00:00Z`);
-    return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
-  }, "Ngày không hợp lệ");
 
 const ruleId = objectId("Không tìm thấy khoản định kỳ");
 
