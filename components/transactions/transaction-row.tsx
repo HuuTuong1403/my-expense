@@ -1,6 +1,6 @@
 "use client";
 
-import { Paperclip, Repeat } from "lucide-react";
+import { CreditCard, Paperclip, Repeat } from "lucide-react";
 import { CategoryIcon } from "@/components/category-icon";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatTime, formatVnd } from "@/lib/format";
@@ -68,6 +68,13 @@ export function TransactionRow({
               className="size-3.5 shrink-0 text-muted-foreground"
               role="img"
               aria-label="Giao dịch định kỳ"
+            />
+          ) : null}
+          {item.installmentId ? (
+            <CreditCard
+              className="size-3.5 shrink-0 text-muted-foreground"
+              role="img"
+              aria-label="Giao dịch trả góp"
             />
           ) : null}
           {item.receipts.length > 0 && onViewReceipts ? (

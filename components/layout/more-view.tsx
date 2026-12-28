@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ChartPie,
   ChevronRight,
+  CreditCard,
   FileSpreadsheet,
   Landmark,
   Repeat,
@@ -16,6 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { listSavingsAccountsAction } from "@/actions/savings";
+import { useInstallments } from "@/components/installments/use-installments";
 import { InstallCard } from "@/components/layout/install-card";
 import { PageHeader } from "@/components/layout/page-header";
 import { useRecurringOverview } from "@/components/recurring/use-recurring-action";
@@ -28,6 +30,7 @@ import { useSelectedWallet } from "@/components/wallets/selected-wallet-context"
 export function MoreView() {
   const { wallets } = useSelectedWallet();
   const recurring = useRecurringOverview();
+  const installments = useInstallments();
   const templates = useTemplates();
   const savings = useQuery({
     queryKey: ["savings-accounts"],
@@ -44,6 +47,8 @@ export function MoreView() {
   const openAccounts =
     savings.data?.items.filter((account) => account.status === "active").length ?? 0;
   const waiting = recurring.data?.rules.filter((rule) => rule.pendingCount > 0).length ?? 0;
+  const dueInstallments =
+    installments.data?.items.filter((item) => item.pendingCount > 0).length ?? 0;
 
   return (
     <div className="space-y-4">
@@ -62,6 +67,12 @@ export function MoreView() {
           icon={Repeat}
           label="Giao dịch định kỳ"
           detail={waiting > 0 ? `${waiting} khoản chờ xác nhận` : undefined}
+        />
+        <MoreRow
+          href="/installments"
+          icon={CreditCard}
+          label="Trả góp"
+          detail={dueInstallments > 0 ? `${dueInstallments} khoản đến hạn` : undefined}
         />
         <MoreRow href="/reports" icon={ChartPie} label="Báo cáo" />
       </Card>

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   ArrowLeftRight,
   ChartPie,
+  CreditCard,
   House,
   Landmark,
   PiggyBank,
@@ -21,6 +22,7 @@ export const NAV_ITEMS = [
   { href: "/transactions", label: "Giao dịch", icon: ArrowLeftRight },
   { href: "/budgets", label: "Ngân sách", icon: PiggyBank },
   { href: "/recurring", label: "Định kỳ", icon: Repeat },
+  { href: "/installments", label: "Trả góp", icon: CreditCard },
   { href: "/templates", label: "Mẫu ghi nhanh", icon: Zap },
   { href: "/reports", label: "Báo cáo", icon: ChartPie },
   { href: "/wallets", label: "Ví", icon: Wallet },
