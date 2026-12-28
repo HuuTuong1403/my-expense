@@ -99,10 +99,10 @@ const DEFAULT_CATEGORIES: SeedCategory[] = [
 ];
 
 /**
- * Category for transfers read from screenshots ("Chuyển tiền", "Hóa đơn",
- * income "Ngân hàng"), found by name or created. Called on demand from
- * actions/receipt-ocr.ts, not on every visit, so deleting one sticks until the
- * next such transfer is read.
+ * A category some feature relies on, found by name or created. Called on demand:
+ * by actions/receipt-ocr.ts for transfers read from screenshots ("Chuyển tiền",
+ * "Hóa đơn", income "Ngân hàng"), and when the installments page opens
+ * ("Trả góp"). A deleted one comes back the next time either happens.
  */
 export async function ensureCategory(
   userId: string,

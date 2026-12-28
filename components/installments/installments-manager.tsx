@@ -9,7 +9,11 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { InstallmentConfirmDialog } from "@/components/installments/installment-confirm-dialog";
 import { InstallmentDialog } from "@/components/installments/installment-dialog";
 import { InstallmentSettleDialog } from "@/components/installments/installment-settle-dialog";
-import { formatDateKey, useInstallments } from "@/components/installments/use-installments";
+import {
+  formatDateKey,
+  useInstallments,
+  useSelectedInstallment,
+} from "@/components/installments/use-installments";
 import { PageHeader } from "@/components/layout/page-header";
 import { PushInvite } from "@/components/push/push-invite";
 import { SectionTitle } from "@/components/section-title";
@@ -37,8 +41,14 @@ export function InstallmentsManager() {
     open: false,
     item: null,
   });
-  const [confirming, setConfirming] = useState<InstallmentClient | null>(null);
-  const [settling, setSettling] = useState<InstallmentClient | null>(null);
+  const [confirming, setConfirmingId] = useSelectedInstallment(
+    query.data?.items,
+    (item) => item.pendingCount > 0,
+  );
+  const [settling, setSettlingId] = useSelectedInstallment(
+    query.data?.items,
+    (item) => item.status === "active",
+  );
   const [deleting, setDeleting] = useState<InstallmentClient | null>(null);
 
   // The page may have just created the default category.
@@ -46,11 +56,8 @@ export function InstallmentsManager() {
     void queryClient.invalidateQueries({ queryKey: ["categories"] });
   }, [queryClient]);
 
-  useConfirmLink(Boolean(query.data) && !query.isFetching, (id) =>
-    setConfirming(
-      query.data?.items.find((item) => item.id === id && item.pendingCount > 0) ?? null,
-    ),
-  );
+  // An id with nothing due is dropped right away.
+  useConfirmLink(Boolean(query.data) && !query.isFetching, setConfirmingId);
 
   if (query.isError) {
     return (
@@ -96,7 +103,7 @@ export function InstallmentsManager() {
       <DropdownMenuContent align="end" className="w-44">
         <DropdownMenuItem onSelect={() => edit(item)}>Sửa</DropdownMenuItem>
         {item.status === "active" ? (
-          <DropdownMenuItem onSelect={() => setSettling(item)}>Tất toán</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setSettlingId(item.id)}>Tất toán</DropdownMenuItem>
         ) : null}
         {item.settledDate ? (
           <DropdownMenuItem
@@ -160,10 +167,10 @@ export function InstallmentsManager() {
               <InstallmentRow
                 item={item}
                 today={today}
-                onClick={() => setConfirming(item)}
+                onClick={() => setConfirmingId(item.id)}
                 actions={menu(item)}
               />
-              <Button className="w-full" onClick={() => setConfirming(item)}>
+              <Button className="w-full" onClick={() => setConfirmingId(item.id)}>
                 Xác nhận
               </Button>
             </div>
@@ -211,14 +218,14 @@ export function InstallmentsManager() {
         item={confirming}
         today={today}
         onOpenChange={(open) => {
-          if (!open) setConfirming(null);
+          if (!open) setConfirmingId(null);
         }}
       />
       <InstallmentSettleDialog
         item={settling}
         today={today}
         onOpenChange={(open) => {
-          if (!open) setSettling(null);
+          if (!open) setSettlingId(null);
         }}
       />
       <ConfirmDialog

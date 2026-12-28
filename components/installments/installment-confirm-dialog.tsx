@@ -4,7 +4,7 @@ import { useState } from "react";
 import { confirmInstallmentAction } from "@/actions/installments";
 import { AmountInput, parseAmountInput } from "@/components/amount-input";
 import { DatePicker } from "@/components/date-picker";
-import { formatDateKey } from "@/components/installments/use-installments";
+import { formatDateKey, useDialogItem } from "@/components/installments/use-installments";
 import { Field, isNestedOverlay } from "@/components/transactions/transaction-single-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,6 +31,7 @@ export function InstallmentConfirmDialog({
   today,
   onOpenChange,
 }: InstallmentConfirmDialogProps) {
+  const { shown, setSaving } = useDialogItem(item);
   return (
     <Dialog open={item !== null} onOpenChange={onOpenChange}>
       <DialogContent
@@ -40,11 +41,12 @@ export function InstallmentConfirmDialog({
           }
         }}
       >
-        {item ? (
+        {shown ? (
           <ConfirmForm
-            key={`${item.id}-${item.paidCount}`}
-            item={item}
+            key={`${shown.id}-${shown.paidCount}`}
+            item={shown}
             today={today}
+            onSavingChange={setSaving}
             onClose={() => onOpenChange(false)}
           />
         ) : null}
@@ -56,10 +58,12 @@ export function InstallmentConfirmDialog({
 function ConfirmForm({
   item,
   today,
+  onSavingChange,
   onClose,
 }: {
   item: InstallmentClient;
   today: string;
+  onSavingChange: (saving: boolean) => void;
   onClose: () => void;
 }) {
   const { pending, run } = useAction();
@@ -69,6 +73,7 @@ function ConfirmForm({
   const [date, setDate] = useState(dueDate);
 
   async function onSubmit() {
+    onSavingChange(true);
     const saved = await run(
       () =>
         confirmInstallmentAction({
@@ -82,6 +87,7 @@ function ConfirmForm({
     if (saved) {
       onClose();
     }
+    onSavingChange(false);
   }
 
   return (

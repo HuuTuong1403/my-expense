@@ -11,7 +11,12 @@ import {
   remainingPrincipal,
   remainingTotal,
 } from "@/lib/installment";
-import { recordPeriod, settle, type InstallmentDoc } from "@/lib/installment-records";
+import {
+  PAYOFF_NOTE_SUFFIX,
+  recordPeriod,
+  settle,
+  type InstallmentDoc,
+} from "@/lib/installment-records";
 import { checkReferences, findInvalidReference } from "@/lib/money-references";
 import { ensureCategory } from "@/lib/seed-defaults";
 import { serializeDoc } from "@/lib/serialize";
@@ -66,14 +71,34 @@ async function findPlanIssue(userId: string, plan: InstallmentDoc): Promise<stri
     : "Danh mục không còn dùng được, hãy sửa khoản trả góp";
 }
 
+/** What to do when the period to be booked already has a transaction. */
+async function leftoverMessage(userId: string, plan: InstallmentDoc, period: number) {
+  const row = await Transaction.findOne({
+    userId,
+    installmentId: plan._id,
+    installmentPeriod: period,
+  })
+    .select("note")
+    .lean();
+  // A payoff restored after reopening: raising paidCount would be wrong.
+  return row?.note?.endsWith(PAYOFF_NOTE_SUFFIX)
+    ? "Khoản này còn giao dịch tất toán. Hãy xoá giao dịch đó trước."
+    : `Kỳ ${period} đã có giao dịch. Hãy sửa số kỳ đã trả của khoản này thành ${period}.`;
+}
+
 export async function listInstallmentsAction() {
   const userId = await requireUserId();
-  const [plans, wallets, categories, recordedIds] = await Promise.all([
+  const [plans, wallets, categories] = await Promise.all([
     Installment.find({ userId }).sort({ createdAt: 1 }).lean(),
     Wallet.find({ userId }).select("name").lean(),
     Category.find({ userId }).select("name icon color").lean(),
-    Transaction.find({ userId, installmentId: { $ne: null } }).distinct("installmentId"),
   ]);
+  const recordedIds = plans.length
+    ? await Transaction.find({
+        userId,
+        installmentId: { $in: plans.map((plan) => plan._id) },
+      }).distinct("installmentId")
+    : [];
   const walletMap = new Map(wallets.map((item) => [String(item._id), item]));
   const categoryMap = new Map(categories.map((item) => [String(item._id), item]));
   const locked = new Set(recordedIds.map(String));
@@ -169,12 +194,19 @@ export async function updateInstallmentAction(input: unknown) {
       return fail(`Hãy xoá giao dịch của kỳ ${latest.installmentPeriod} trước`);
     }
   }
-  const invalid = await checkReferences(userId, { ...fields, type: "expense" });
-  if (invalid) {
-    return fail(invalid);
+  const status = settled || fields.paidCount >= fields.months ? "completed" : "active";
+  // A finished plan may outlive its wallet or category and still be renamed.
+  const untouched =
+    status === "completed" &&
+    fields.walletId === String(plan.walletId) &&
+    fields.categoryId === String(plan.categoryId);
+  if (!untouched) {
+    const invalid = await checkReferences(userId, { ...fields, type: "expense" });
+    if (invalid) {
+      return fail(invalid);
+    }
   }
 
-  const status = settled || fields.paidCount >= fields.months ? "completed" : "active";
   const updated = await Installment.updateOne(
     { _id: plan._id, userId, paidCount: previousPaidCount, status: plan.status },
     { $set: { ...fields, status } },
@@ -216,7 +248,11 @@ export async function confirmInstallmentAction(input: unknown) {
     return fail(issue);
   }
 
-  if ((await recordPeriod({ userId, id }, period, { amount, date })) === "already-done") {
+  const result = await recordPeriod({ userId, id }, period, { amount, date });
+  if (result === "has-transaction") {
+    return fail(await leftoverMessage(userId, plan, period));
+  }
+  if (result === "already-done") {
     return fail(ALREADY_DONE);
   }
   revalidateMoney();
@@ -245,7 +281,11 @@ export async function settleInstallmentAction(input: unknown) {
     return fail(issue);
   }
 
-  if ((await settle({ userId, id }, payment)) === "already-done") {
+  const result = await settle({ userId, id }, payment);
+  if (result === "has-transaction") {
+    return fail(await leftoverMessage(userId, plan, payment.paidCount + 1));
+  }
+  if (result === "already-done") {
     return fail(ALREADY_DONE);
   }
   revalidateMoney();

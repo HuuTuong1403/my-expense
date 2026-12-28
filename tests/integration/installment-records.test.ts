@@ -68,10 +68,10 @@ describe("recordPeriod", () => {
     });
   });
 
-  it("treats a transaction left from the same period as already done", async () => {
+  it("reports a transaction left from the same period", async () => {
     await recordPeriod(ref, 4);
     await Installment.updateOne({ _id: doc._id }, { paidCount: 3 });
-    expect(await recordPeriod(ref, 4)).toBe("already-done");
+    expect(await recordPeriod(ref, 4)).toBe("has-transaction");
     expect((await stored())?.paidCount).toBe(3);
     expect(await balanceOf(owner.walletId)).toBe(9_000_000);
   });
@@ -102,6 +102,14 @@ describe("settle", () => {
     expect(await recordPeriod(ref, 4)).toBe("already-done");
     expect(await settle(ref, payoff)).toBe("already-done");
     expect(await rowsOf()).toHaveLength(1);
+  });
+
+  it("reports a transaction left from the period it would book", async () => {
+    await recordPeriod(ref, 4);
+    await Installment.updateOne({ _id: doc._id }, { paidCount: 3 });
+    expect(await settle(ref, payoff)).toBe("has-transaction");
+    expect(await stored()).toMatchObject({ status: "active", paidCount: 3, settledDate: null });
+    expect(await balanceOf(owner.walletId)).toBe(9_000_000);
   });
 
   it("refuses when a period was paid since the caller read it", async () => {

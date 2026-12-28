@@ -7,7 +7,11 @@ import { Installment, type IInstallment } from "@/models/installment";
 import { Transaction } from "@/models/transaction";
 
 export type InstallmentDoc = IInstallment & { _id: mongoose.Types.ObjectId };
-export type InstallmentRecordResult = "created" | "already-done";
+/** "has-transaction": the period to be booked already has one. */
+export type InstallmentRecordResult = "created" | "already-done" | "has-transaction";
+
+/** Ends the note of an early payoff. */
+export const PAYOFF_NOTE_SUFFIX = "(tất toán)";
 
 interface InstallmentRef {
   userId: string;
@@ -58,7 +62,7 @@ async function claimAndRecord(
             walletId: current.walletId,
             categoryId: current.categoryId,
             occurredAt: occurredAtOf(date),
-            note: `${current.name} (${label})`,
+            note: `${current.name} ${label}`,
             installmentId: current._id,
             installmentPeriod: period,
           },
@@ -76,7 +80,7 @@ async function claimAndRecord(
   } catch (error) {
     // Caught outside the transaction so that all of it is rolled back.
     if (isDuplicateKeyError(error)) {
-      return "already-done";
+      return "has-transaction";
     }
     throw error;
   }
@@ -97,7 +101,7 @@ export async function recordPeriod(
       period,
       amount: options.amount ?? paymentOf(current, period),
       date: options.date ?? periodDate(current.startDate, period),
-      label: `kỳ ${period}/${current.months}`,
+      label: `(kỳ ${period}/${current.months})`,
     },
   }));
 }
@@ -109,6 +113,6 @@ export async function settle(
 ): Promise<InstallmentRecordResult> {
   return claimAndRecord(ref, paidCount, () => ({
     changes: { status: "completed", settledDate: date },
-    payment: { period: paidCount + 1, amount, date, label: "tất toán" },
+    payment: { period: paidCount + 1, amount, date, label: PAYOFF_NOTE_SUFFIX },
   }));
 }

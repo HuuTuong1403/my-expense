@@ -167,6 +167,9 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
 
   const { pending: deleting, remove } = useUndoableDelete();
 
+  const deletesInstallment = items.some(
+    (item) => item.installmentId && selected.includes(item.id),
+  );
   const allSelected = items.length > 0 && items.every((item) => selected.includes(item.id));
 
   function toggleItem(id: string) {
@@ -468,7 +471,11 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Xóa giao dịch đã chọn?"
-        description={`Bạn đang xóa ${selected.length} giao dịch. Số dư ví sẽ được hoàn lại.`}
+        description={`Bạn đang xóa ${selected.length} giao dịch. Số dư ví sẽ được hoàn lại.${
+          deletesInstallment
+            ? " Kỳ trả góp vẫn được tính là đã trả. Muốn ghi lại, hãy sửa số kỳ đã trả của khoản."
+            : ""
+        }`}
         confirmLabel="Xóa"
         destructive
         onConfirm={async () => {

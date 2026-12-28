@@ -87,7 +87,7 @@ Mọi action validate bằng `lib/validations/installment.ts`, lọc theo `userI
 | **Mở lại** | Cho khoản đã tất toán sớm, sau khi đã xoá giao dịch tất toán |
 | **Xoá** | Xoá khoản, giữ lại các giao dịch đã ghi |
 
-**Chống ghi trùng:** xác nhận và tất toán chạy trong `withMongoTransaction`. Bước đầu tiên là cập nhật có điều kiện `{ _id, userId, status: "active", paidCount: period - 1 }`; không khớp thì trả "Kỳ này đã được xử lý". Sau đó tạo giao dịch và gọi `applyBalanceDelta`. Index unique là lớp chặn cuối, lỗi trùng khoá cũng trả về thông báo này.
+**Chống ghi trùng:** xác nhận và tất toán chạy trong `withMongoTransaction`. Bước đầu tiên là cập nhật có điều kiện `{ _id, userId, status: "active", paidCount: period - 1 }`; không khớp thì trả "Kỳ này đã được xử lý". Sau đó tạo giao dịch và gọi `applyBalanceDelta`. Index unique là lớp chặn cuối: lỗi trùng khoá nghĩa là kỳ `n` đã có giao dịch (vd xoá giao dịch, sửa giảm số kỳ rồi bấm "Hoàn tác"), khi đó số dư và `paidCount` không đổi, và báo "Kỳ {n} đã có giao dịch. Hãy sửa số kỳ đã trả của khoản này thành {n}." Nếu giao dịch còn lại là giao dịch tất toán (ghi chú kết thúc bằng "(tất toán)", được khôi phục sau khi mở lại) thì báo "Khoản này còn giao dịch tất toán. Hãy xoá giao dịch đó trước."
 
 **Trạng thái:** `paidCount` bằng `months` thì khoản tự chuyển sang `completed`. Sửa `paidCount` xuống thấp hơn thì khoản trở lại `active`. Khoản tất toán sớm không sửa được `paidCount` cho đến khi mở lại.
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { settleInstallmentAction } from "@/actions/installments";
 import { AmountInput, parseAmountInput } from "@/components/amount-input";
 import { DatePicker } from "@/components/date-picker";
+import { useDialogItem } from "@/components/installments/use-installments";
 import { Field, isNestedOverlay } from "@/components/transactions/transaction-single-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +31,7 @@ export function InstallmentSettleDialog({
   today,
   onOpenChange,
 }: InstallmentSettleDialogProps) {
+  const { shown } = useDialogItem(item);
   return (
     <Dialog open={item !== null} onOpenChange={onOpenChange}>
       <DialogContent
@@ -39,10 +41,10 @@ export function InstallmentSettleDialog({
           }
         }}
       >
-        {item ? (
+        {shown ? (
           <SettleForm
-            key={`${item.id}-${item.paidCount}`}
-            item={item}
+            key={`${shown.id}-${shown.paidCount}`}
+            item={shown}
             today={today}
             onClose={() => onOpenChange(false)}
           />

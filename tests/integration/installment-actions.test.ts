@@ -11,7 +11,7 @@ import {
   updateInstallmentAction,
 } from "@/actions/installments";
 import { archiveWalletAction } from "@/actions/wallets";
-import { deleteTransactions } from "@/lib/deleted-transactions";
+import { deleteTransactions, restoreTransactions } from "@/lib/deleted-transactions";
 import type { InstallmentDoc } from "@/lib/installment-records";
 import { Category } from "@/models/category";
 import { Installment } from "@/models/installment";
@@ -242,6 +242,69 @@ describe("settle and reopen", () => {
   });
 });
 
+describe("a period that already has a transaction", () => {
+  let doc: InstallmentDoc;
+  let id: string;
+  beforeEach(async () => {
+    doc = await createInstallment(owner);
+    id = String(doc._id);
+  });
+  const confirm = () => confirmInstallmentAction({ id, period: 4 });
+  const remove = async () => {
+    const [row] = await recorded();
+    return deleteTransactions(owner.userId, [String(row._id)]);
+  };
+
+  it("says how to fix paidCount after a delete was undone", async () => {
+    await confirm();
+    const { batchId } = await remove();
+    await edit(id, { paidCount: 3 });
+    await restoreTransactions(owner.userId, batchId);
+
+    const hint = failure(
+      "Kỳ 4 đã có giao dịch. Hãy sửa số kỳ đã trả của khoản này thành 4.",
+    );
+    expect(await confirm()).toEqual(hint);
+    expect(await settleInstallmentAction(settleInput(doc))).toEqual(hint);
+    expect((await reload(id)).paidCount).toBe(3);
+    expect(await balanceOf(owner.walletId)).toBe(9_000_000);
+  });
+
+  it("asks to delete a payoff that came back after reopening", async () => {
+    await settleInstallmentAction(settleInput(doc));
+    const { batchId } = await remove();
+    await reopenInstallmentAction({ id });
+    await restoreTransactions(owner.userId, batchId);
+
+    const hint = failure("Khoản này còn giao dịch tất toán. Hãy xoá giao dịch đó trước.");
+    expect(await confirm()).toEqual(hint);
+    expect(await settleInstallmentAction(settleInput(doc))).toEqual(hint);
+    expect(await reload(id)).toMatchObject({ status: "active", paidCount: 3 });
+    expect(await balanceOf(owner.walletId)).toBe(1_000_000);
+  });
+
+  it("keeps the link to the period through delete and restore", async () => {
+    await confirm();
+    const { batchId } = await remove();
+    expect(await balanceOf(owner.walletId)).toBe(10_000_000);
+    expect(await restoreTransactions(owner.userId, batchId)).toEqual({ restored: 1 });
+    const [row] = await recorded();
+    expect(String(row.installmentId)).toBe(id);
+    expect(row.installmentPeriod).toBe(4);
+    expect(await balanceOf(owner.walletId)).toBe(9_000_000);
+  });
+
+  it("does not restore a period that was recorded again", async () => {
+    await confirm();
+    const { batchId } = await remove();
+    await edit(id, { paidCount: 3 });
+    expect(await confirm()).toEqual({ success: true });
+    expect(await restoreTransactions(owner.userId, batchId)).toEqual({ error: "duplicate" });
+    expect(await recorded()).toHaveLength(1);
+    expect(await balanceOf(owner.walletId)).toBe(9_000_000);
+  });
+});
+
 describe("updateInstallmentAction", () => {
   let doc: InstallmentDoc;
   beforeEach(async () => {
@@ -330,6 +393,36 @@ describe("updateInstallmentAction", () => {
     expect(await edit(doc._id, { walletId: other.walletId })).toEqual(
       failure("Ví không hợp lệ"),
     );
+  });
+});
+
+describe("updating a plan whose wallet or category is gone", () => {
+  const done = { paidCount: 12, status: "completed" };
+  const badWallet = failure("Ví không hợp lệ");
+
+  it("still renames a completed plan", async () => {
+    const doc = await createInstallment(owner, done);
+    await archiveWalletAction(owner.walletId);
+    await deleteCategoryAction(owner.expenseId);
+    expect(await edit(doc._id, { name: "Máy cũ" })).toEqual({ success: true });
+    expect((await reload(doc._id)).name).toBe("Máy cũ");
+  });
+
+  it("checks a completed plan whose wallet or category changes", async () => {
+    const doc = await createInstallment(owner, done);
+    const other = await seed();
+    await archiveWalletAction(owner.walletId);
+    expect(await edit(doc._id, { categoryId: other.expenseId })).toEqual(badWallet);
+    expect(await edit(doc._id, { walletId: other.walletId })).toEqual(badWallet);
+  });
+
+  it("checks a plan that becomes or stays active", async () => {
+    const doc = await createInstallment(owner, done);
+    await archiveWalletAction(owner.walletId);
+    expect(await edit(doc._id, { paidCount: 11 })).toEqual(badWallet);
+
+    const running = await createInstallment(owner);
+    expect(await edit(running._id, { name: "Máy cũ" })).toEqual(badWallet);
   });
 });
 
