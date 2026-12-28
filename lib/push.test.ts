@@ -47,6 +47,7 @@ describe("sendPush", () => {
     vi.stubEnv("VAPID_SUBJECT", "https://app.example");
   };
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
     vi.mocked(sendNotification).mockReset();
@@ -77,6 +78,36 @@ describe("sendPush", () => {
     await expect(sendPush(target, message)).resolves.toBe("failed");
     expect(log).toHaveBeenCalledWith("[push] send failed", 500);
     expect(JSON.stringify(log.mock.calls)).not.toContain("secret-address");
+  });
+
+  it("gives up on a send that never settles", async () => {
+    configure();
+    vi.useFakeTimers();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    let rejectLate: (error: Error) => void = () => {};
+    vi.mocked(sendNotification).mockReturnValue(
+      new Promise((_resolve, reject) => {
+        rejectLate = reject;
+      }),
+    );
+    const result = vi.fn();
+    void sendPush(target, message).then(result);
+
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(result).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(result).toHaveBeenCalledWith("failed");
+    expect(log).toHaveBeenCalledWith("[push] send failed", "SEND_TIMEOUT");
+    // A rejection arriving afterwards must not go unhandled (Vitest would fail the run).
+    rejectLate(new Error("too late"));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+
+  it("clears its timer after a normal send", async () => {
+    configure();
+    vi.useFakeTimers();
+    await expect(sendPush(target, message)).resolves.toBe("sent");
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("fails without sending when VAPID is not configured", async () => {

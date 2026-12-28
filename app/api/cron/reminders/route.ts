@@ -6,8 +6,9 @@ import { sendReminders } from "@/lib/reminder-runner";
 
 export const maxDuration = 60;
 
-// Leaves time to finish the sends in progress before the platform limit.
-const RUN_BUDGET_MS = 50_000;
+// No new users after this. The budget plus the 10 s limit on a send must stay
+// clearly below maxDuration, leaving room for the database work around it.
+const RUN_BUDGET_MS = 40_000;
 
 /** Morning reminders for periods waiting for confirmation (see vercel.json). */
 export async function GET(request: Request) {

@@ -64,6 +64,21 @@ export function reminderFor(
   return { period, kind: period === today ? "due" : "late" };
 }
 
+/** Cuts by code point, so an emoji is never split in half. */
+function shorten(text: string): string {
+  if (text.length <= MAX_BODY) {
+    return text;
+  }
+  let cut = "";
+  for (const char of text) {
+    if (cut.length + char.length >= MAX_BODY) {
+      break;
+    }
+    cut += char;
+  }
+  return `${cut}…`;
+}
+
 /** One notification for everything waiting. `items` must not be empty. */
 export function buildMessage(items: ReminderItem[]): PushMessage {
   if (items.length === 1) {
@@ -77,7 +92,7 @@ export function buildMessage(items: ReminderItem[]): PushMessage {
   const names = items.map((item) => item.name).join(", ");
   return {
     title: `Có ${items.length} khoản chờ xác nhận`,
-    body: names.length > MAX_BODY ? `${names.slice(0, MAX_BODY - 1)}…` : names,
+    body: shorten(names),
     url: "/",
   };
 }

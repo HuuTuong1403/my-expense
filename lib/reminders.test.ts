@@ -63,4 +63,16 @@ describe("buildMessage", () => {
     expect(buildMessage(long).body.length).toBeLessThanOrEqual(120);
     expect(buildMessage(long).body.endsWith("…")).toBe(true);
   });
+
+  it("never splits an emoji when cutting", () => {
+    // Both offsets, so one of them puts the cut in the middle of a surrogate pair.
+    for (const prefix of ["", "a"]) {
+      const items = [{ ...rent, name: prefix + "🏠".repeat(70) }, rent];
+      const { body } = buildMessage(items);
+      expect(body.length).toBeLessThanOrEqual(120);
+      expect(body.endsWith("…")).toBe(true);
+      // A lone surrogate has no URI encoding.
+      expect(() => encodeURIComponent(body)).not.toThrow();
+    }
+  });
 });

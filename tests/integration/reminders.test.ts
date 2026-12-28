@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { sendNotification } from "web-push";
 import {
   getPushStatusAction,
   removePushSubscriptionAction,
@@ -7,6 +8,7 @@ import {
 } from "@/actions/push";
 import { GET } from "@/app/api/cron/reminders/route";
 import { auth } from "@/auth";
+import { toVnDateKey } from "@/lib/date-range";
 import type { PushTarget, SendResult } from "@/lib/push";
 import { sendReminders } from "@/lib/reminder-runner";
 import type { PushMessage } from "@/lib/reminders";
@@ -17,6 +19,8 @@ import { ReminderLog } from "@/models/reminder-log";
 import { createInstallment, createRule, seed, startDb, stopDb } from "./setup";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
+// Nothing here may reach a push service.
+vi.mock("web-push", () => ({ sendNotification: vi.fn() }));
 
 const DUE = "2026-12-15";
 const keys = { p256dh: "A".repeat(87), auth: "B".repeat(22) };
@@ -172,11 +176,28 @@ describe("sendReminders", () => {
     expect(await PushSubscription.countDocuments()).toBe(2);
   });
 
+  it("sends what was claimed when a later claim fails", async () => {
+    const owner = await subscriber();
+    await createRule(owner, { startDate: "2026-10-15", nextDate: DUE, mode: "confirm" });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const create = ReminderLog.create.bind(ReminderLog) as (doc: unknown) => Promise<unknown>;
+    vi.spyOn(ReminderLog as unknown as { create: typeof create }, "create")
+      .mockImplementationOnce(create)
+      .mockRejectedValueOnce(new Error("write failed"));
+    const send = sender();
+
+    expect(await run(send)).toEqual({ sent: 1, removed: 0, failed: 0 });
+    expect(send.mock.calls[0][1].body).toBe("iPhone 17 · kỳ 4/12");
+    expect(log).toHaveBeenCalledTimes(1);
+  });
+
   it("does nothing once out of time", async () => {
     await subscriber();
     const send = sender();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     await run(send, DUE, 0);
+    expect(warn).toHaveBeenCalledWith("[reminders] out of time, users left:", 1);
     expect(send).not.toHaveBeenCalled();
     expect(await ReminderLog.countDocuments()).toBe(0);
   });
@@ -295,14 +316,35 @@ describe("GET /api/cron/reminders", () => {
     expect((await call()).status).toBe(401);
   });
 
+  it("sends today's reminders when configured", async () => {
+    vi.stubEnv("CRON_SECRET", secret);
+    vi.stubEnv("VAPID_PUBLIC_KEY", "public");
+    vi.stubEnv("VAPID_PRIVATE_KEY", "private");
+    vi.stubEnv("VAPID_SUBJECT", "https://app.example");
+    const owner = await seed();
+    await createInstallment(owner, { startDate: toVnDateKey(new Date()), paidCount: 0 });
+    await addDevice(owner.userId, "phone");
+
+    const response = await call(`Bearer ${secret}`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ sent: 1, removed: 0, failed: 0 });
+    expect(sendNotification).toHaveBeenCalledTimes(1);
+    const [target, payload] = vi.mocked(sendNotification).mock.calls[0];
+    expect(target).toEqual({ endpoint: endpointOf("phone"), keys });
+    expect(JSON.parse(String(payload))).toMatchObject({
+      title: "Đến hạn trả góp",
+      body: "iPhone 17 · kỳ 1/12",
+    });
+    expect(await ReminderLog.countDocuments()).toBe(1);
+  });
+
   it("sends and logs nothing without VAPID keys", async () => {
     vi.stubEnv("CRON_SECRET", secret);
     vi.stubEnv("VAPID_PUBLIC_KEY", "");
     vi.stubEnv("VAPID_PRIVATE_KEY", "");
     // Due today, whenever the test runs.
     const owner = await seed();
-    const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
-    await createInstallment(owner, { startDate: today, paidCount: 0 });
+    await createInstallment(owner, { startDate: toVnDateKey(new Date()), paidCount: 0 });
     await addDevice(owner.userId, "phone");
 
     const response = await call(`Bearer ${secret}`);

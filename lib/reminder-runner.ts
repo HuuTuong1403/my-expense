@@ -34,7 +34,8 @@ export async function sendReminders({
 }): Promise<Summary> {
   const summary: Summary = { sent: 0, removed: 0, failed: 0 };
   const userIds = (await PushSubscription.distinct("userId")).map(String);
-  for (let start = 0; start < userIds.length && Date.now() < deadline; start += BATCH_SIZE) {
+  let start = 0;
+  for (; start < userIds.length && Date.now() < deadline; start += BATCH_SIZE) {
     await Promise.all(
       userIds.slice(start, start + BATCH_SIZE).map(async (userId) => {
         try {
@@ -44,6 +45,9 @@ export async function sendReminders({
         }
       }),
     );
+  }
+  if (start < userIds.length) {
+    console.warn("[reminders] out of time, users left:", userIds.length - start);
   }
   return summary;
 }
@@ -63,8 +67,13 @@ async function remindUser(
   }
   const items: ReminderItem[] = [];
   for (const item of await waitingItems(userId, today)) {
-    if (await claim(item)) {
-      items.push(item);
+    // The items already claimed are logged as sent, so they must still go out.
+    try {
+      if (await claim(item)) {
+        items.push(item);
+      }
+    } catch (error) {
+      console.error("[reminders] claim failed", userId, error);
     }
   }
   if (items.length === 0) {

@@ -11,6 +11,7 @@ export type SendResult = "sent" | "gone" | "failed";
 
 type Env = Record<string, string | undefined>;
 
+const SEND_LIMIT_MS = 10_000;
 const PUSH_HOST = "fcm.googleapis.com";
 const PUSH_HOST_SUFFIXES = [
   ".push.apple.com",
@@ -48,6 +49,27 @@ export function isPushEndpoint(value: string): boolean {
   );
 }
 
+/**
+ * A wall-clock limit on one send. web-push's `timeout` only covers an idle
+ * socket, and its promise never settles if the connection drops after the
+ * response headers or the body trickles in.
+ */
+async function withinSendLimit(sending: Promise<unknown>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(
+      () => reject(Object.assign(new Error("Send timed out"), { code: "SEND_TIMEOUT" })),
+      SEND_LIMIT_MS,
+    );
+  });
+  try {
+    // race() also handles a rejection that arrives after the limit.
+    await Promise.race([sending, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Never throws. The endpoint is a secret address and is never logged. */
 export async function sendPush(target: PushTarget, message: PushMessage): Promise<SendResult> {
   const vapidDetails = vapidConfig();
@@ -55,11 +77,13 @@ export async function sendPush(target: PushTarget, message: PushMessage): Promis
     return "failed";
   }
   try {
-    await sendNotification(target, JSON.stringify(message), {
-      TTL: 86_400,
-      timeout: 10_000,
-      vapidDetails,
-    });
+    await withinSendLimit(
+      sendNotification(target, JSON.stringify(message), {
+        TTL: 86_400,
+        timeout: SEND_LIMIT_MS,
+        vapidDetails,
+      }),
+    );
     return "sent";
   } catch (error) {
     const { statusCode, code, name } = error as {
