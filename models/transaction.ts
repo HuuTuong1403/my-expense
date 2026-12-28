@@ -15,6 +15,8 @@ export interface ITransaction {
   receipts: { url: string; publicId: string }[];
   recurringId: mongoose.Types.ObjectId | null;
   recurringDate: string | null;
+  installmentId: mongoose.Types.ObjectId | null;
+  installmentPeriod: number | null;
 }
 
 const TransactionSchema = new Schema<ITransaction>(
@@ -44,6 +46,8 @@ const TransactionSchema = new Schema<ITransaction>(
     },
     recurringId: { type: Schema.Types.ObjectId, ref: "RecurringRule", default: null },
     recurringDate: { type: String, default: null },
+    installmentId: { type: Schema.Types.ObjectId, ref: "Installment", default: null },
+    installmentPeriod: { type: Number, default: null },
   },
   { timestamps: true },
 );
@@ -55,6 +59,11 @@ TransactionSchema.index({ userId: 1, categoryId: 1 });
 TransactionSchema.index(
   { recurringId: 1, recurringDate: 1 },
   { unique: true, partialFilterExpression: { recurringId: { $type: "objectId" } } },
+);
+// Same for one installment period.
+TransactionSchema.index(
+  { installmentId: 1, installmentPeriod: 1 },
+  { unique: true, partialFilterExpression: { installmentId: { $type: "objectId" } } },
 );
 applyIdTransform(TransactionSchema);
 

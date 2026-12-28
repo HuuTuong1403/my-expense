@@ -88,6 +88,8 @@ export async function hydrateTransactions(
       receipts: Array.isArray(tx.receipts) ? tx.receipts : [],
       recurringId: tx.recurringId ?? null,
       recurringDate: tx.recurringDate ?? null,
+      installmentId: tx.installmentId ?? null,
+      installmentPeriod: tx.installmentPeriod ?? null,
       walletName: wallet?.name,
       fromWalletName: from?.name,
       toWalletName: to?.name,

@@ -5,6 +5,8 @@ import { connectDB } from "@/lib/mongodb";
 import { Budget } from "@/models/budget";
 import { Category } from "@/models/category";
 import { DeletedTransaction } from "@/models/deleted-transaction";
+import { Installment, type IInstallment } from "@/models/installment";
+import type { InstallmentDoc } from "@/lib/installment-records";
 import type { RuleDoc } from "@/lib/recurring-runner";
 import { QuickTemplate } from "@/models/quick-template";
 import { RecurringRule, type IRecurringRule } from "@/models/recurring-rule";
@@ -17,7 +19,7 @@ export async function startDb(): Promise<void> {
   uri.pathname = `/test-${randomUUID()}`;
   process.env.MONGODB_URI = uri.toString();
   await connectDB();
-  for (const model of [Wallet, Category, Transaction, RecurringRule, DeletedTransaction, QuickTemplate, Budget]) {
+  for (const model of [Wallet, Category, Transaction, RecurringRule, DeletedTransaction, QuickTemplate, Budget, Installment]) {
     await model.createCollection();
     await model.syncIndexes();
   }
@@ -72,6 +74,26 @@ export async function createRule(
 
 export async function reloadRule(id: unknown): Promise<RuleDoc> {
   return (await RecurringRule.findById(id).lean()) as unknown as RuleDoc;
+}
+
+/** 12.000.000 over 12 months from 2026-09-15, three periods already paid. */
+export async function createInstallment(
+  owner: { userId: string; walletId: string; expenseId: string },
+  extra: Partial<Record<keyof IInstallment, unknown>> = {},
+): Promise<InstallmentDoc> {
+  const doc = await Installment.create({
+    userId: owner.userId,
+    name: "iPhone 17",
+    totalAmount: 12_000_000,
+    months: 12,
+    monthlyFee: 0,
+    startDate: "2026-09-15",
+    paidCount: 3,
+    walletId: owner.walletId,
+    categoryId: owner.expenseId,
+    ...extra,
+  } as unknown as IInstallment);
+  return (await Installment.findById(doc._id).lean()) as unknown as InstallmentDoc;
 }
 
 export async function balanceOf(walletId: string): Promise<number | undefined> {

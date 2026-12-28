@@ -9,6 +9,7 @@ export type RecurringFrequency = "week" | "month" | "year";
 export type RecurringMode = "auto" | "confirm";
 export type RecurringStatus = "active" | "paused";
 export type RecurringIssue = "wallet" | "category" | null;
+export type InstallmentStatus = "active" | "completed";
 export type PeriodFilter =
   | "this-month"
   | "last-month"
@@ -78,6 +79,8 @@ export interface TransactionClient {
   receipts: ReceiptImage[];
   recurringId: string | null;
   recurringDate: string | null;
+  installmentId: string | null;
+  installmentPeriod: number | null;
   walletName?: string;
   fromWalletName?: string;
   toWalletName?: string;
