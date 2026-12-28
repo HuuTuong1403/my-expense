@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAction } from "@/components/use-action";
+import { useConfirmLink } from "@/components/use-confirm-link";
 import { keyToLocalDate } from "@/lib/date-range";
 import { formatDate, formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -54,6 +55,14 @@ export function RecurringManager() {
   });
   const [confirming, setConfirming] = useState<RecurringRuleClient | null>(null);
   const [deleting, setDeleting] = useState<RecurringRuleClient | null>(null);
+
+  useConfirmLink(Boolean(query.data) && !query.isFetching, (id) =>
+    setConfirming(
+      query.data?.rules.find(
+        (rule) => rule.id === id && rule.status === "active" && rule.pendingCount > 0,
+      ) ?? null,
+    ),
+  );
 
   if (query.isError) {
     return (

@@ -11,6 +11,7 @@ import { InstallmentDialog } from "@/components/installments/installment-dialog"
 import { InstallmentSettleDialog } from "@/components/installments/installment-settle-dialog";
 import { formatDateKey, useInstallments } from "@/components/installments/use-installments";
 import { PageHeader } from "@/components/layout/page-header";
+import { PushInvite } from "@/components/push/push-invite";
 import { SectionTitle } from "@/components/section-title";
 import { SummaryStrip } from "@/components/summary-strip";
 import { Button } from "@/components/ui/button";
@@ -24,15 +25,11 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAction } from "@/components/use-action";
+import { useConfirmLink } from "@/components/use-confirm-link";
 import { formatVnd } from "@/lib/format";
 import type { InstallmentClient } from "@/types";
 
-interface InstallmentsManagerProps {
-  /** From a notification: opens the confirm dialog of this installment once. */
-  confirmId?: string;
-}
-
-export function InstallmentsManager({ confirmId }: InstallmentsManagerProps) {
+export function InstallmentsManager() {
   const queryClient = useQueryClient();
   const query = useInstallments();
   const { pending, run } = useAction();
@@ -43,20 +40,17 @@ export function InstallmentsManager({ confirmId }: InstallmentsManagerProps) {
   const [confirming, setConfirming] = useState<InstallmentClient | null>(null);
   const [settling, setSettling] = useState<InstallmentClient | null>(null);
   const [deleting, setDeleting] = useState<InstallmentClient | null>(null);
-  const [linkedId, setLinkedId] = useState(confirmId);
 
   // The page may have just created the default category.
   useEffect(() => {
     void queryClient.invalidateQueries({ queryKey: ["categories"] });
   }, [queryClient]);
 
-  // Decided once, on fresh data: a cached list may miss a period that is now due.
-  if (linkedId !== undefined && query.data && !query.isFetching) {
-    setLinkedId(undefined);
+  useConfirmLink(Boolean(query.data) && !query.isFetching, (id) =>
     setConfirming(
-      query.data.items.find((item) => item.id === linkedId && item.pendingCount > 0) ?? null,
-    );
-  }
+      query.data?.items.find((item) => item.id === id && item.pendingCount > 0) ?? null,
+    ),
+  );
 
   if (query.isError) {
     return (
@@ -156,6 +150,8 @@ export function InstallmentsManager({ confirmId }: InstallmentsManagerProps) {
           ]}
         />
       )}
+
+      {active.length > 0 ? <PushInvite /> : null}
 
       {due.length > 0 ? (
         <Section title="Đến hạn">

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { runRecurringAction } from "@/actions/recurring";
+import { INSTALLMENTS_QUERY_KEY } from "@/components/installments/use-installments";
 import { RECURRING_QUERY_KEY } from "@/components/recurring/use-recurring-action";
 import { toVnDateKey } from "@/lib/date-range";
 
@@ -27,7 +28,10 @@ export function RecurringRunner() {
         lastRunDay.current = today;
         if (!data || (data.created === 0 && data.paused === 0)) {
           // A new day can still bring periods to confirm.
-          await queryClient.invalidateQueries({ queryKey: RECURRING_QUERY_KEY });
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: RECURRING_QUERY_KEY }),
+            queryClient.invalidateQueries({ queryKey: INSTALLMENTS_QUERY_KEY }),
+          ]);
           return;
         }
         if (data.created > 0) {

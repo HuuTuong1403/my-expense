@@ -10,9 +10,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { loginAction, loginWithPasskeyAction, registerAction } from "@/actions/auth";
+import { safeCallbackUrl } from "@/lib/callback-url";
 
 interface AuthFormProps {
   mode: "login" | "register";
+}
+
+/** The page that sent the user to login, such as an item opened from a notification. */
+function callbackUrl(): string {
+  return safeCallbackUrl(new URLSearchParams(window.location.search).get("callbackUrl"));
 }
 
 export function AuthForm({ mode }: AuthFormProps) {
@@ -34,7 +40,7 @@ export function AuthForm({ mode }: AuthFormProps) {
       toast.error(result.error);
       return;
     }
-    router.push("/");
+    router.push(callbackUrl());
     router.refresh();
   }
 
@@ -70,7 +76,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         toast.error(result.error);
         return;
       }
-      router.push("/");
+      router.push(callbackUrl());
       router.refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Không xác thực được thiết bị");

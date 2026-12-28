@@ -13,6 +13,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { PushCard } from "@/components/push/push-card";
+import { disablePushOnThisDevice } from "@/components/push/use-push";
 import { changePasswordAction, logoutAction } from "@/actions/auth";
 import { disableBiometricAction, updateThemeAction } from "@/actions/settings";
 import type { ThemeMode } from "@/types";
@@ -139,6 +141,8 @@ export function SettingsForm({ theme, biometricEnabled, email, name }: SettingsF
         </CardContent>
       </Card>
 
+      <PushCard />
+
       <Card>
         <CardHeader>
           <CardTitle>Đổi mật khẩu</CardTitle>
@@ -170,6 +174,7 @@ export function SettingsForm({ theme, biometricEnabled, email, name }: SettingsF
         variant="destructive"
         className="w-full sm:w-auto"
         onClick={async () => {
+          await disablePushOnThisDevice();
           await logoutAction();
           router.push("/login");
           router.refresh();
