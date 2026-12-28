@@ -1,7 +1,7 @@
 # Trả góp và thông báo đẩy
 
 - **Ngày:** 2026-12-28
-- **Trạng thái:** Chờ duyệt bản viết
+- **Trạng thái:** Đã duyệt
 
 ## 1. Mục tiêu
 
@@ -138,9 +138,11 @@ Vì ghi log trước khi gửi, lỗi tạm thời có thể làm mất một l�
 
 | Trường hợp | Tiêu đề | Nội dung | Mở trang |
 |---|---|---|---|
-| Một khoản trả góp | Đến hạn trả góp | iPhone 17 · 1.000.000đ · kỳ 4/12 | `/installments?confirm=<id>` |
-| Một khoản định kỳ | Khoản định kỳ đến hạn | Tiền nhà · 5.000.000đ | `/recurring?confirm=<id>` |
+| Một khoản trả góp | Đến hạn trả góp | iPhone 17 · kỳ 4/12 | `/installments?confirm=<id>` |
+| Một khoản định kỳ | Khoản định kỳ đến hạn | Tiền nhà | `/recurring?confirm=<id>` |
 | Nhiều khoản | Có 3 khoản chờ xác nhận | Tên các khoản, cắt bớt nếu dài | `/` |
+
+Thông báo **không ghi số tiền**, vì nội dung có thể hiện trên màn hình khoá.
 
 Khi chỉ có một khoản và là lần nhắc hôm sau, tiêu đề là "Chưa xác nhận trả góp" hoặc "Chưa xác nhận khoản định kỳ". Tham số `confirm` mở hộp xác nhận của kỳ cũ nhất đang chờ; khoản không còn kỳ chờ thì chỉ mở trang. Mở trang **không** tự ghi giao dịch. `proxy.ts` phải giữ cả query trong `callbackUrl` để đăng nhập xong vẫn tới đúng khoản.
 
