@@ -228,7 +228,7 @@ const Desktop = n => Row(n, { w: 1440, h: 900, al: 's', bg: 'bg', clip: 1, bd: '
       Col('Cột trái', { w: 'fill', g: 20 }, Hero(), Row('Hai thẻ', { w: 'fill', g: 20, al: 's' }, Card('Chi theo danh mục', { p: 20, g: 14 }, Head('Chi theo danh mục'), Share(300)), Card('Xu hướng', { p: 20, g: 14 }, Head('6 tháng gần nhất'), Trend(136))), Recent()),
       Col('Cột phải', { w: 380, g: 20 }, Pending(), Quick(), Daily(348), Card('Cần chú ý', { p: 16, g: 12 }, Head('Ngân sách cần chú ý', 'Tất cả'), [BUD[2], BUD[0]].map(b => Col(b[2], { w: 'fill', g: 6 }, Row('Dòng', { w: 'fill' }, T('BodyStrong', b[2], 'text', { w: 'fill' }), T('Label', b[6], b[5] >= 100 ? 'expense' : 'text-2')), Bar(b[5], b[5] >= 100 ? 'expense' : 'warning', 348))))))));
 
-const SCREENS = [
+let SCREENS = [
   { title: 'Ghi chép hằng ngày', items: [Home('01 Tổng quan'), Add('02 Thêm giao dịch'), Templates('03 Mẫu ghi nhanh'), TxList('04 Giao dịch'), FilterSheet('05 Bộ lọc'), Select('06 Chọn nhiều')] },
   { title: 'Ngân sách, định kỳ và quản lý', items: [Budget('07 Ngân sách'), Recur('08 Định kỳ'), RecurForm('09 Thêm định kỳ'), Wallets('10 Ví'), Reports('11 Báo cáo'), More('12 Thêm'), Install('13 Cài ứng dụng')] },
   { title: 'Giao diện tối và desktop', items: [Object.assign(Home('14 Tổng quan, tối'), { dark: 1 }), Object.assign(Add('15 Thêm giao dịch, tối'), { dark: 1 }), Desktop('16 Tổng quan desktop')] },

@@ -55,7 +55,9 @@ async function run() {
   const top = lib.children.reduce((m, n) => Math.max(m, n.y + n.height + 80), 0);
   let compY = top + 320;
   const icons = {}, comps = {}, compCount = {};
-  Object.keys(ICONS).forEach((name, i) => {
+  // Chỉ tạo icon mà các màn hình sắp vẽ dùng tới.
+  const used = JSON.stringify(SCREENS);
+  Object.keys(ICONS).filter(name => used.includes('"i":"' + name + '"')).forEach((name, i) => {
     const svg = figma.createNodeFromSvg('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#10211D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONS[name] + '</svg>');
     const c = figma.createComponent();
     c.name = 'Icon/' + name;
