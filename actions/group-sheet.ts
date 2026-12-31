@@ -11,6 +11,7 @@ import {
   type GroupRef,
   type Visitor,
 } from "@/lib/group-access";
+import { ROW_GONE, TRY_AGAIN } from "@/lib/group-form";
 import { hashDevice, newDeviceToken, readDeviceToken, saveDeviceToken } from "@/lib/group-device";
 import { claimMember, linkAccount } from "@/lib/group-members";
 import { announce, channelName, realtimeConfigured, realtimeToken } from "@/lib/group-realtime";
@@ -41,11 +42,10 @@ import type { GroupRowClient, GroupSheet, GroupView, RealtimeGrant } from "@/typ
 
 const INVALID = "Dữ liệu không hợp lệ";
 const NOT_FOUND = "Không tìm thấy nhóm";
-const FAILED = "Có lỗi xảy ra, hãy thử lại";
 
 const REFUSED = {
   denied: "Bạn không còn quyền sửa bảng này",
-  gone: "Dòng này vừa bị xóa",
+  gone: ROW_GONE,
   full: "Tối đa 500 dòng mỗi nhóm",
   invalid: INVALID,
 };
@@ -65,7 +65,7 @@ async function guarded<T>(work: () => Promise<T>): Promise<T | ReturnType<typeof
     unstable_rethrow(error);
     // Only the name: a message may quote the query.
     console.error("[groups] action failed", error instanceof Error ? error.name : "unknown");
-    return fail(FAILED);
+    return fail(TRY_AGAIN);
   }
 }
 
@@ -171,14 +171,14 @@ export async function claimMemberAction(input: { token: string; memberId: string
   });
 }
 
-/** Announces a write, or says why nothing was written. */
+/** Announces a write and tells its version, or says why nothing was written. */
 async function written(result: WriteResult, ref: GroupRef, visitor: Visitor) {
   if (typeof result === "string") {
     if (result === "denied" && !(await resolveGroupAccess(ref, visitor))) return fail(NOT_FOUND);
     return fail(REFUSED[result]);
   }
   after(() => announce(result.channelKey, result.version));
-  return ok();
+  return ok({ version: result.version });
 }
 
 export async function addRowAction(input: { ref: GroupRef; row: RowInput }) {

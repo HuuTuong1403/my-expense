@@ -1,10 +1,14 @@
 import { personKey } from "@/lib/debt";
 import type { GroupRowClient } from "@/types";
 
-// Pure rules of the owner's group form. The server checks everything again.
+// Pure rules of the owner's group form, and the server's answers the screens react to. The server checks everything again.
 
 /** The server's refusal of a form filled from an older version of the group. */
 export const GROUP_CHANGED = "Nhóm vừa được sửa ở máy khác, hãy kiểm tra lại";
+
+/** Answers to a write of the sheet that the device has to tell apart. */
+export const ROW_GONE = "Dòng này vừa bị xóa";
+export const TRY_AGAIN = "Có lỗi xảy ra, hãy thử lại";
 
 export const MIN_MEMBERS = 2;
 export const MAX_MEMBERS = 20;

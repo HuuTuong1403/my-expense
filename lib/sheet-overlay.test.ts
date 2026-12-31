@@ -1,0 +1,125 @@
+import { describe, expect, it } from "vitest";
+import {
+  EMPTY_OVERLAY,
+  applyChange,
+  applyOverlay,
+  cellKey,
+  newerView,
+  pruneOverlay,
+  type CellEntry,
+  type Overlay,
+  type RowEntry,
+} from "@/lib/sheet-overlay";
+import type { GroupRowClient, GroupSheet, GroupView } from "@/types";
+
+const row = (id: string, extra: Partial<GroupRowClient> = {}): GroupRowClient => ({
+  id,
+  date: "2026-12-26",
+  payer: "a",
+  what: "",
+  amount: 100,
+  shares: {},
+  ...extra,
+});
+const cell = (rowId: string, amount: number, status: CellEntry["status"]): Overlay["cells"] =>
+  new Map([
+    [cellKey(rowId, "amount"), { seq: 1, rowId, change: { field: "amount", value: amount }, status }],
+  ]);
+const rowsOf = (id: string, entry: RowEntry): Overlay["rows"] => new Map([[id, entry]]);
+const saving = { state: "saving" } as const;
+const failed = { state: "failed" } as const;
+const saved = (version: number) => ({ state: "saved", version }) as const;
+
+describe("applyChange", () => {
+  it("sets one cell and clears a typed share", () => {
+    expect(applyChange(row("1"), { field: "what", value: "Vé" }).what).toBe("Vé");
+    const typed = applyChange(row("1"), { field: "share", memberId: "b", value: 0 });
+    expect(typed.shares).toEqual({ b: 0 });
+    expect(applyChange(typed, { field: "share", memberId: "b", value: null }).shares).toEqual({});
+  });
+});
+
+describe("applyOverlay", () => {
+  const server = [row("1"), row("3")];
+
+  it("returns the very same rows when nothing is waiting", () => {
+    expect(applyOverlay(server, 5, EMPTY_OVERLAY)).toBe(server);
+  });
+
+  it("shows unsaved and just saved cells over the server's, other rows untouched", () => {
+    for (const status of [saving, failed, saved(6)]) {
+      const shown = applyOverlay(server, 5, { rows: new Map(), cells: cell("1", 7, status) });
+      expect(shown[0].amount).toBe(7);
+      expect(shown[1]).toBe(server[1]);
+    }
+  });
+
+  it("lets the server win once its view includes the save", () => {
+    const overlay = { rows: new Map(), cells: cell("1", 7, saved(5)) };
+    expect(applyOverlay(server, 5, overlay)[0].amount).toBe(100);
+  });
+
+  it("puts a new or restored row at its place by id, with its cells", () => {
+    const overlay: Overlay = {
+      rows: rowsOf("2", { seq: 1, kind: "add", row: row("2"), status: saving }),
+      cells: cell("2", 9, saving),
+    };
+    const shown = applyOverlay(server, 5, overlay);
+    expect(shown.map((item) => item.id)).toEqual(["1", "2", "3"]);
+    expect(shown[1].amount).toBe(9);
+    // Already there: the server's content counts.
+    expect(applyOverlay([row("2", { what: "x" })], 5, overlay)[0].what).toBe("x");
+  });
+
+  it("hides a deleted row until the server no longer sends it", () => {
+    const gone = (status: RowEntry["status"]): Overlay => ({
+      rows: rowsOf("1", { seq: 1, kind: "delete", status }),
+      cells: new Map(),
+    });
+    expect(applyOverlay(server, 5, gone(saving)).map((item) => item.id)).toEqual(["3"]);
+    expect(applyOverlay(server, 5, gone(saved(6))).map((item) => item.id)).toEqual(["3"]);
+  });
+
+  it("ignores cells of a row that is not there", () => {
+    const overlay = { rows: new Map(), cells: cell("9", 7, saving) };
+    expect(applyOverlay(server, 5, overlay)).toEqual(server);
+  });
+});
+
+describe("pruneOverlay", () => {
+  it("keeps what the view does not include yet", () => {
+    const overlay = { rows: new Map(), cells: cell("1", 7, saved(6)) };
+    expect(pruneOverlay(overlay, 5, ["1"])).toBe(overlay);
+    expect(pruneOverlay(overlay, 6, ["1"]).cells.size).toBe(0);
+  });
+
+  it("forgets failed cells of a row someone deleted, but not those of a new row", () => {
+    const cells = cell("2", 7, failed);
+    expect(pruneOverlay({ rows: new Map(), cells }, 5, ["1"]).cells.size).toBe(0);
+    const rows = rowsOf("2", { seq: 1, kind: "add", row: row("2"), status: failed });
+    expect(pruneOverlay({ rows, cells }, 5, ["1"]).cells.size).toBe(1);
+    // Being sent: its answer decides.
+    const sent = { rows: new Map(), cells: cell("2", 7, saving) };
+    expect(pruneOverlay(sent, 5, ["1"])).toBe(sent);
+  });
+});
+
+describe("newerView", () => {
+  const view = (version: number, id = "g") =>
+    ({ state: "sheet", sheet: { id, version } as GroupSheet }) satisfies GroupView;
+
+  it("never goes back to an older sheet", () => {
+    const five = view(5);
+    expect(newerView(five, view(4))).toBe(five);
+    const again = view(5);
+    expect(newerView(five, again)).toBe(again);
+    expect(newerView(undefined, five)).toBe(five);
+  });
+
+  it("takes any other state or group", () => {
+    const gone: GroupView = { state: "gone" };
+    expect(newerView(view(5), gone)).toBe(gone);
+    expect(newerView(gone, view(1))).toEqual(view(1));
+    expect(newerView(view(5), view(1, "h"))).toEqual(view(1, "h"));
+  });
+});

@@ -23,11 +23,14 @@ export function DeleteGroupDialog({ group, open, onOpenChange, onDeleted }: Dele
       description="Bảng chi và mọi dòng của nhóm bị xóa, link không còn dùng được. Không hoàn tác được."
       confirmLabel="Xóa nhóm"
       destructive
-      onConfirm={async () => {
-        if (await run(() => deleteGroupAction({ id: group.id }), "Đã xóa nhóm")) {
-          onDeleted();
-        }
-      }}
+      onConfirm={() =>
+        void run(async () => {
+          const result = await deleteGroupAction({ id: group.id });
+          // Before everything is refreshed: the page of this group has nothing to show then.
+          if (result.success) onDeleted();
+          return result;
+        }, "Đã xóa nhóm")
+      }
     />
   );
 }

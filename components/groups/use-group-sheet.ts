@@ -1,0 +1,196 @@
+"use client";
+
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  addRowAction,
+  deleteRowAction,
+  getGroupViewAction,
+  setCellAction,
+} from "@/actions/group-sheet";
+import { GROUPS_QUERY_KEY, GROUP_SHEET_QUERY_KEY } from "@/components/groups/use-groups";
+import { undoToast } from "@/components/undo-toast";
+import type { GroupRef } from "@/lib/group-access";
+import { ROW_GONE, TRY_AGAIN } from "@/lib/group-form";
+import type { CellChange } from "@/lib/group-rows";
+import { newObjectId } from "@/lib/object-id";
+import { applyOverlay, newerView, type Overlay } from "@/lib/sheet-overlay";
+import { SheetWriter, type SendResult } from "@/lib/sheet-writer";
+import type { GroupSheet, GroupView } from "@/types";
+
+const POLL_MS = 10_000;
+
+type WriteAnswer = { success: true; data: { version: number } } | { success: false; error: string };
+
+function toResult(answer: WriteAnswer): SendResult {
+  if (answer.success) return { ok: true, version: answer.data.version };
+  const reason =
+    answer.error === ROW_GONE ? "gone" : answer.error === TRY_AGAIN ? "failed" : "refused";
+  return { ok: false, reason, message: answer.error };
+}
+
+/** The same message once, however many cells it is about. */
+function report(message: string) {
+  toast.error(message, { id: message });
+}
+
+function withOverlay(sheet: GroupSheet, overlay: Overlay): GroupSheet {
+  return { ...sheet, rows: applyOverlay(sheet.rows, sheet.version, overlay) };
+}
+
+function sheetQueryKey(ref: GroupRef) {
+  return [...GROUP_SHEET_QUERY_KEY, "groupId" in ref ? ref.groupId : ref.token];
+}
+
+/** What may be done with one sheet, shared by everything on the page that shows it. */
+function createSession(queryClient: QueryClient, ref: GroupRef) {
+  const queryKey = sheetQueryKey(ref);
+  const writer = new SheetWriter({
+    addRow: async (row) => toResult(await addRowAction({ ref, row })),
+    saveCell: async (rowId, change) => toResult(await setCellAction({ ref, rowId, change })),
+    deleteRow: async (rowId) => toResult(await deleteRowAction({ ref, rowId })),
+    onRefused: report,
+    onIdle: () => {
+      void queryClient.invalidateQueries({ queryKey });
+      // The list shows the number of rows and their sum.
+      void queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
+    },
+  });
+
+  function shownSheet(): GroupSheet | null {
+    const view = queryClient.getQueryData<GroupView>(queryKey);
+    return view?.state === "sheet" ? withOverlay(view.sheet, writer.getOverlay()) : null;
+  }
+
+  return {
+    writer,
+    /** Returns the id of the new row: today, paid by oneself. */
+    addRow(): string {
+      const sheet = shownSheet();
+      const id = newObjectId(Date.now(), sheet?.rows.at(-1)?.id);
+      if (sheet) {
+        void writer.addRow({
+          id,
+          date: sheet.today,
+          payer: sheet.memberId,
+          what: "",
+          amount: 0,
+          shares: {},
+        });
+      }
+      return id;
+    },
+    saveCell(rowId: string, change: CellChange): void {
+      writer.saveCell(rowId, change);
+    },
+    async deleteRow(rowId: string): Promise<void> {
+      const row = shownSheet()?.rows.find((item) => item.id === rowId);
+      if (!row || !(await writer.deleteRow(rowId))) return;
+      undoToast(row.what ? `Đã xóa dòng ${row.what}` : "Đã xóa dòng", async () => {
+        const result = await writer.addRow(row, { quiet: true });
+        if (!result.ok) throw new Error(result.message);
+        return "Đã khôi phục dòng";
+      });
+    },
+    retry(key: string): void {
+      writer.retry(key);
+    },
+  };
+}
+
+type Session = ReturnType<typeof createSession>;
+
+// Kept beside the query cache: unsaved text survives moving around in the app,
+// and the page and its table work on the same changes.
+const sessions = new WeakMap<QueryClient, Map<string, Session>>();
+
+function useSession(ref: GroupRef): Session {
+  const queryClient = useQueryClient();
+  const id = sheetQueryKey(ref).join("/");
+  let known = sessions.get(queryClient);
+  if (!known) {
+    known = new Map();
+    sessions.set(queryClient, known);
+  }
+  let session = known.get(id);
+  if (!session) {
+    session = createSession(queryClient, ref);
+    known.set(id, session);
+  }
+  return session;
+}
+
+/** The writing half of `useGroupSheet`, for components that are handed the sheet. */
+export function useSheetWrites(ref: GroupRef) {
+  const { writer, addRow, saveCell, deleteRow, retry } = useSession(ref);
+  const overlay = useSyncExternalStore(writer.subscribe, writer.getOverlay, writer.getOverlay);
+  /** Keys of the cells that could not be sent, and ids of the rows. */
+  const unsaved = useMemo<ReadonlySet<string>>(
+    () =>
+      new Set(
+        [...overlay.cells, ...overlay.rows]
+          .filter(([, entry]) => entry.status.state === "failed")
+          .map(([key]) => key),
+      ),
+    [overlay],
+  );
+
+  const waiting = [...overlay.cells.values(), ...overlay.rows.values()].some(
+    (entry) => entry.status.state !== "saved",
+  );
+  useEffect(() => {
+    if (!waiting) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [waiting]);
+
+  return { writer, overlay, addRow, saveCell, deleteRow, unsaved, retry };
+}
+
+/**
+ * The group behind a link or an id, with the changes made here on top. `poll`
+ * is for when nothing else tells that the sheet changed.
+ */
+export function useGroupSheet(ref: GroupRef, { poll = true }: { poll?: boolean } = {}) {
+  const queryClient = useQueryClient();
+  const queryKey = sheetQueryKey(ref);
+  const { writer, overlay, addRow, saveCell, deleteRow, unsaved, retry } = useSheetWrites(ref);
+
+  const { data, isError, refetch } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const result = await getGroupViewAction(ref);
+      if (!result.success) throw new Error(result.error);
+      return newerView(queryClient.getQueryData<GroupView>(queryKey), result.data);
+    },
+    staleTime: 0,
+    // Only while the tab is visible.
+    refetchInterval: (query) => (poll && query.state.data?.state !== "gone" ? POLL_MS : false),
+    refetchOnWindowFocus: "always",
+  });
+
+  useEffect(() => {
+    if (data?.state === "sheet") {
+      writer.prune(data.sheet.version, data.sheet.rows.map((row) => row.id));
+    }
+  }, [data, writer]);
+
+  const view = useMemo<GroupView | undefined>(
+    () =>
+      data?.state === "sheet" ? { ...data, sheet: withOverlay(data.sheet, overlay) } : data,
+    [data, overlay],
+  );
+
+  return {
+    view,
+    isError,
+    refetch: () => void refetch(),
+    addRow,
+    saveCell,
+    deleteRow,
+    unsaved,
+    retry,
+  };
+}

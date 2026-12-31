@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FUND, groupTotals, settle, splitRow } from "@/lib/group-split";
+import { FUND, groupTotals, rowProblem, settle, splitRow } from "@/lib/group-split";
 import type { GroupTotals, Settlement } from "@/lib/group-split";
 import type { GroupRowClient } from "@/types";
 
@@ -80,6 +80,30 @@ describe("splitting a row", () => {
     expect(splitRow(row({ amount: 0, payer: null }), m).problem).toBeNull();
     expect(splitRow(row({ amount: 0, shares: { a: 0 } }), m).problem).toBeNull();
     expect(splitRow(row({ amount: 0, shares: { a: 10 } }), m).problem).toBe("over");
+  });
+});
+
+describe("rowProblem", () => {
+  it("knows about the fund, which splitRow does not", () => {
+    expect(rowProblem(row({ payer: FUND }), m, fund)).toBeNull();
+    expect(rowProblem(row({ payer: FUND }), m, noFund)).toBe("payer");
+    expect(rowProblem(row({ payer: FUND, amount: 0 }), m, noFund)).toBeNull();
+    expect(rowProblem(row({ payer: FUND, shares: { a: 150 } }), m, noFund)).toBe("over");
+    expect(rowProblem(row({ payer: null }), m, fund)).toBe("payer");
+  });
+
+  it("marks exactly the rows the totals leave out", () => {
+    const rows = [
+      row(),
+      row({ payer: FUND }),
+      row({ payer: null }),
+      row({ shares: { a: 150 } }),
+      row({ shares: { a: 0, b: 0, c: 0, d: 0 } }),
+    ];
+    for (const pool of [fund, noFund]) {
+      const marked = rows.filter((item) => rowProblem(item, m, pool)).length;
+      expect(groupTotals(rows, m, pool).skipped).toBe(marked);
+    }
   });
 });
 

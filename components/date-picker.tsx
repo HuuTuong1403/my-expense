@@ -21,6 +21,9 @@ interface DatePickerProps {
   trigger?: React.ReactNode;
   /** Rendered under the calendar, e.g. a time field. */
   footer?: React.ReactNode;
+  /** Shows the calendar right away. */
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function DatePicker({
@@ -31,12 +34,19 @@ export function DatePicker({
   placeholder,
   trigger,
   footer,
+  defaultOpen = false,
+  onOpenChange,
 }: DatePickerProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const text = value ? format(value, "dd/MM/yyyy") : placeholder;
 
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    onOpenChange?.(next);
+  }
+
   return (
-    <Popover modal open={open} onOpenChange={setOpen}>
+    <Popover modal open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
         {trigger ?? (
           <Button
@@ -62,7 +72,7 @@ export function DatePicker({
               return;
             }
             onChange(date);
-            setOpen(false);
+            changeOpen(false);
           }}
           locale={vi}
         />

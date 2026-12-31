@@ -65,6 +65,8 @@ const fetchMock = vi.fn<typeof fetch>(async () => new Response("{}", { status: 2
 const newId = () => String(new mongoose.Types.ObjectId());
 const failure = (error: string) => ({ success: false, error });
 const done = { success: true };
+/** A write of the sheet, with the version that includes it. */
+const written = (version: number) => ({ success: true, data: { version } });
 const invalid = failure("Dữ liệu không hợp lệ");
 const missing = failure("Không tìm thấy nhóm");
 const denied = failure("Bạn không còn quyền sửa bảng này");
@@ -565,24 +567,26 @@ describe("row actions", () => {
 
   it("adds, edits and deletes a row, announcing each version", async () => {
     const added = row();
-    expect(await addRowAction({ ref: link(), row: added })).toEqual(done);
+    expect(await addRowAction({ ref: link(), row: added })).toEqual(written(2));
+    // Sent again after a lost answer: nothing is written, the version is the current one.
+    expect(await addRowAction({ ref: link(), row: added })).toEqual(written(2));
     const change: CellChange = { field: "share", memberId: ids[2], value: 0 };
-    expect(await setCellAction({ ref: link(), rowId: added.id, change })).toEqual(done);
+    expect(await setCellAction({ ref: link(), rowId: added.id, change })).toEqual(written(3));
     expect((await rows())[0].shares).toEqual({ [ids[2]]: 0 });
     expect(
       await setCellAction({ ref: link(), rowId: added.id, change: { ...change, value: null } }),
-    ).toEqual(done);
+    ).toEqual(written(4));
     expect((await rows())[0].shares).toEqual({});
-    expect(await deleteRowAction({ ref: link(), rowId: added.id })).toEqual(done);
+    expect(await deleteRowAction({ ref: link(), rowId: added.id })).toEqual(written(5));
     expect(await rows()).toEqual([]);
     expect(await announced()).toEqual(
-      [2, 3, 4, 5].map((version) => ({ channel: `group:${channelKey}`, version })),
+      [2, 2, 3, 4, 5].map((version) => ({ channel: `group:${channelKey}`, version })),
     );
   });
 
   it("takes a date in the future and trims the text", async () => {
     const added = row({ date: "2027-03-01", what: "  Vé  ", payer: null, amount: 0 });
-    expect(await addRowAction({ ref: link(), row: added })).toEqual(done);
+    expect(await addRowAction({ ref: link(), row: added })).toMatchObject(done);
     expect((await rows())[0]).toMatchObject({ date: "2027-03-01", what: "Vé" });
   });
 
@@ -695,7 +699,7 @@ describe("row actions", () => {
   it("succeeds when the announcement fails", async () => {
     fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
     vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await addRowAction({ ref: link(), row: row() })).toEqual(done);
+    expect(await addRowAction({ ref: link(), row: row() })).toMatchObject(done);
     await announced();
     expect(await rows()).toHaveLength(1);
   });

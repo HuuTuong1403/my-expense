@@ -48,6 +48,18 @@ export interface Fund {
   perPerson: number;
 }
 
+/** What is wrong with a row of this group: such rows are marked and left out of the totals. */
+export function rowProblem(
+  row: GroupRowClient,
+  memberIds: string[],
+  fund: Fund,
+): RowProblem | null {
+  const { problem } = splitRow(row, memberIds);
+  // splitRow does not know whether the group has a fund.
+  const noSuchFund = !fund.enabled && row.payer === FUND && row.amount > 0;
+  return problem ?? (noSuchFund ? "payer" : null);
+}
+
 export interface MemberTotal {
   spent: number;
   contributed: number;
@@ -84,13 +96,11 @@ export function groupTotals(
   let fromFund = 0;
   let skipped = 0;
   for (const row of rows) {
-    const { parts, problem } = splitRow(row, memberIds);
-    // splitRow does not know whether the group has a fund.
-    const noSuchFund = !fund.enabled && row.payer === FUND && row.amount > 0;
-    if (problem || noSuchFund) {
+    if (rowProblem(row, memberIds, fund)) {
       skipped += 1;
       continue;
     }
+    const { parts } = splitRow(row, memberIds);
     amount += row.amount;
     for (const id of memberIds) members[id].spent += parts[id];
     if (row.payer === FUND) {

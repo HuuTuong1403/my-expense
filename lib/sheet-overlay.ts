@@ -1,0 +1,127 @@
+import type { CellChange } from "@/lib/group-rows";
+import { shareColumn, type SheetColumn } from "@/lib/sheet-navigation";
+import type { GroupRowClient, GroupView } from "@/types";
+
+// What was typed on this device but is not in the server's data yet, and how it
+// is laid over that data. Pure.
+
+/** "saved" stays until a view with at least that version arrives, so nothing flickers back. */
+export type EntryStatus =
+  | { state: "saving" }
+  | { state: "failed" }
+  | { state: "saved"; version: number };
+
+export interface CellEntry {
+  /** Tells a newer change of the same cell from an older one still on its way. */
+  seq: number;
+  rowId: string;
+  change: CellChange;
+  status: EntryStatus;
+}
+
+export interface AddEntry {
+  seq: number;
+  kind: "add";
+  row: GroupRowClient;
+  status: EntryStatus;
+}
+
+export interface DeleteEntry {
+  seq: number;
+  kind: "delete";
+  status: EntryStatus;
+  /** The row's own creation, when the server may not have it yet. */
+  added?: AddEntry;
+}
+
+export type RowEntry = AddEntry | DeleteEntry;
+
+export interface Overlay {
+  rows: ReadonlyMap<string, RowEntry>;
+  cells: ReadonlyMap<string, CellEntry>;
+}
+
+export const EMPTY_OVERLAY: Overlay = { rows: new Map(), cells: new Map() };
+
+export function cellKey(rowId: string, column: SheetColumn): string {
+  return `${rowId}:${column}`;
+}
+
+/** The row of a cell key; a row id is its own key. */
+export function rowOfKey(key: string): string {
+  return key.split(":", 1)[0];
+}
+
+export function changedColumn(change: CellChange): SheetColumn {
+  return change.field === "share" ? shareColumn(change.memberId) : change.field;
+}
+
+export function applyChange(row: GroupRowClient, change: CellChange): GroupRowClient {
+  if (change.field !== "share") return { ...row, [change.field]: change.value };
+  const shares = { ...row.shares };
+  if (change.value === null) delete shares[change.memberId];
+  else shares[change.memberId] = change.value;
+  return { ...row, shares };
+}
+
+/** The server's data already includes this entry. */
+function isIncluded(status: EntryStatus, version: number): boolean {
+  return status.state === "saved" && status.version <= version;
+}
+
+/** The rows to show. Rows without waiting changes keep their identity. */
+export function applyOverlay(
+  rows: GroupRowClient[],
+  version: number,
+  overlay: Overlay,
+): GroupRowClient[] {
+  if (overlay.rows.size === 0 && overlay.cells.size === 0) return rows;
+  const shown = new Map(rows.map((row) => [row.id, row]));
+  let added = false;
+  for (const [id, entry] of overlay.rows) {
+    if (isIncluded(entry.status, version)) continue;
+    if (entry.kind === "delete") {
+      shown.delete(id);
+    } else if (!shown.has(id)) {
+      shown.set(id, entry.row);
+      added = true;
+    }
+  }
+  for (const entry of overlay.cells.values()) {
+    const row = shown.get(entry.rowId);
+    if (row && !isIncluded(entry.status, version)) {
+      shown.set(entry.rowId, applyChange(row, entry.change));
+    }
+  }
+  const list = [...shown.values()];
+  // The server sorts by id too.
+  return added ? list.sort((a, b) => (a.id < b.id ? -1 : 1)) : list;
+}
+
+/** Forgets what the arrived data includes, and failed cells of rows that are gone. */
+export function pruneOverlay(overlay: Overlay, version: number, rowIds: string[]): Overlay {
+  const existing = new Set(rowIds);
+  const rows = new Map(
+    [...overlay.rows].filter(([, entry]) => !isIncluded(entry.status, version)),
+  );
+  const cells = new Map(
+    [...overlay.cells].filter(
+      ([, { rowId, status }]) =>
+        !isIncluded(status, version) &&
+        (status.state === "saving" || existing.has(rowId) || rows.has(rowId)),
+    ),
+  );
+  return rows.size === overlay.rows.size && cells.size === overlay.cells.size
+    ? overlay
+    : { rows, cells };
+}
+
+/** The view to keep when `next` arrives: never an older version of the same sheet. */
+export function newerView(current: GroupView | undefined, next: GroupView): GroupView {
+  return current?.state === "sheet" &&
+    next.state === "sheet" &&
+    current.sheet.id === next.sheet.id &&
+    current.sheet.version > next.sheet.version
+    ? current
+    : next;
+}
