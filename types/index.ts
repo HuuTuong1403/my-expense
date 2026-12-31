@@ -249,3 +249,37 @@ export interface PushStatusClient {
   publicKey: string | null;
   registered: boolean;
 }
+
+export type DebtDirection = "lend" | "borrow";
+export type DebtStatus = "active" | "settled";
+
+export interface DebtPaymentClient {
+  id: string;
+  amount: number;
+  date: string;
+  walletId: string | null;
+  walletName?: string;
+}
+
+export interface DebtClient {
+  id: string;
+  direction: DebtDirection;
+  person: string;
+  amount: number;
+  date: string;
+  dueDate: string | null;
+  walletId: string | null;
+  walletName?: string;
+  /** The first wallet can still take money. */
+  walletUsable: boolean;
+  note: string;
+  payments: DebtPaymentClient[];
+  paidAmount: number;
+  remaining: number;
+  status: DebtStatus;
+}
+
+export interface DebtOverview {
+  today: string;
+  items: DebtClient[];
+}
