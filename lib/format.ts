@@ -86,6 +86,7 @@ export const TRANSACTION_TYPE_LABEL: Record<string, string> = {
   income: "Thu nhập",
   expense: "Chi tiêu",
   transfer: "Chuyển khoản",
+  debt: "Vay nợ",
 };
 
 export const PERIOD_LABEL: Record<string, string> = {

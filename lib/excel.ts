@@ -54,8 +54,7 @@ export async function buildExportBuffer(rows: TransactionClient[]) {
       row.amount,
       row.note ?? "",
       row.categoryName ?? "",
-      row.type === "transfer" ? row.fromWalletName ?? "" : row.walletName ?? "",
-      row.type === "transfer" ? row.toWalletName ?? "" : "",
+      ...walletColumns(row),
     ]);
   }
   sheet.columns = TEMPLATE_HEADERS.map(() => ({ width: 18 }));
@@ -73,12 +72,18 @@ export function buildCsv(rows: TransactionClient[]) {
       String(row.amount),
       row.note ?? "",
       row.categoryName ?? "",
-      row.type === "transfer" ? row.fromWalletName ?? "" : row.walletName ?? "",
-      row.type === "transfer" ? row.toWalletName ?? "" : "",
+      ...walletColumns(row),
     ].map((value) => `"${String(value).replaceAll('"', '""')}"`);
     lines.push(values.join(","));
   }
   return lines.join("\n");
+}
+
+/** "Ví" and "Ví đích": money leaves the first one and arrives in the second. */
+function walletColumns(row: TransactionClient): [string, string] {
+  return row.type === "transfer" || row.type === "debt"
+    ? [row.fromWalletName ?? "", row.toWalletName ?? ""]
+    : [row.walletName ?? "", ""];
 }
 
 export function parseType(value: unknown): "income" | "expense" | "transfer" | null {

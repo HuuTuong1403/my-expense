@@ -1,6 +1,6 @@
 "use client";
 
-import { CreditCard, Paperclip, Repeat } from "lucide-react";
+import { CreditCard, HandCoins, Paperclip, Repeat } from "lucide-react";
 import { CategoryIcon } from "@/components/category-icon";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatTime, formatVnd } from "@/lib/format";
@@ -14,6 +14,8 @@ interface TransactionRowProps {
   selected?: boolean;
   /** Shows the checkbox. */
   onSelectedChange?: () => void;
+  /** Without a checkbox, keeps its room so that the row lines up with the others. */
+  keepCheckboxSpace?: boolean;
   /** Shown before the note instead of the time, e.g. a date. */
   when?: string;
 }
@@ -24,13 +26,21 @@ export function TransactionRow({
   onViewReceipts,
   selected,
   onSelectedChange,
+  keepCheckboxSpace,
   when = formatTime(item.occurredAt),
 }: TransactionRowProps) {
-  const title =
-    item.type === "transfer"
+  const isDebt = item.type === "debt";
+  // A debt has no category: its note says what it is, and money moves one way.
+  const title = isDebt
+    ? item.note
+    : item.type === "transfer"
       ? `${item.fromWalletName} → ${item.toWalletName}`
       : item.categoryName;
-  const detail = item.note || (item.type === "transfer" ? "Chuyển ví" : item.walletName);
+  const detail = isDebt
+    ? (item.fromWalletName ?? item.toWalletName)
+    : item.note || (item.type === "transfer" ? "Chuyển ví" : item.walletName);
+  const moneyOut = item.type === "expense" || (isDebt && Boolean(item.fromWalletId));
+  const moneyIn = item.type === "income" || (isDebt && Boolean(item.toWalletId));
 
   return (
     <div
@@ -47,8 +57,16 @@ export function TransactionRow({
           aria-label={`Chọn ${title} ${formatVnd(item.amount)}`}
           className="z-10"
         />
+      ) : keepCheckboxSpace ? (
+        <span className="size-6 shrink-0" aria-hidden />
       ) : null}
-      <CategoryIcon icon={item.categoryIcon} color={item.categoryColor} fallback="MdSwapHoriz" />
+      {isDebt ? (
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+          <HandCoins className="size-5.5" aria-hidden />
+        </span>
+      ) : (
+        <CategoryIcon icon={item.categoryIcon} color={item.categoryColor} fallback="MdSwapHoriz" />
+      )}
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-[0.9375rem] leading-[1.375rem] font-semibold">
           {onClick ? (
@@ -102,7 +120,7 @@ export function TransactionRow({
           item.type === "expense" && "text-expense",
         )}
       >
-        {item.type === "income" ? "+" : item.type === "expense" ? "-" : ""}
+        {moneyIn ? "+" : moneyOut ? "-" : ""}
         {formatVnd(item.amount)}
       </p>
     </div>

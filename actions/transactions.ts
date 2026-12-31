@@ -57,6 +57,9 @@ function resolveReceiptsOrFail(
 
 const PAGE_SIZE = 30;
 
+/** Debt transactions follow their debt: only the debts page changes them. */
+const DEBT_LOCKED = "Hãy sửa hoặc xoá ở trang Ghi nợ";
+
 function toObjectId(value?: string | null) {
   return value ? new mongoose.Types.ObjectId(value) : null;
 }
@@ -150,6 +153,8 @@ export async function listTransactionIdsByDayAction(input: unknown) {
   const filter = await buildListFilter(userId, parsed.data);
   const day = getDayRange(parsed.data.date);
   intersectOccurredAt(filter, day.from, day.to);
+  // Debt rows cannot be ticked.
+  filter.type = { $ne: "debt" };
 
   const rows = await Transaction.find(filter).select("_id").lean();
   return ok(rows.map((row) => String(row._id)));
@@ -299,6 +304,9 @@ export async function updateTransactionAction(input: unknown) {
   if (!existing) {
     return fail("Không tìm thấy giao dịch");
   }
+  if (existing.type === "debt") {
+    return fail(DEBT_LOCKED);
+  }
   const removedReceipts = removedReceiptIds(existing.receipts, resolved.receipts);
 
   await withMongoTransaction(async (session) => {
@@ -347,6 +355,9 @@ export async function deleteTransactionsAction(input: unknown) {
   }
 
   const userId = await requireUserId();
+  if (await Transaction.exists({ _id: { $in: parsed.data.ids }, userId, type: "debt" })) {
+    return fail(DEBT_LOCKED);
+  }
   const result = await deleteTransactions(userId, parsed.data.ids);
 
   revalidatePath("/");
@@ -555,6 +566,9 @@ export async function bulkUpdateTransactionsAction(input: unknown) {
   const txs = await Transaction.find({ _id: { $in: uniqueIds }, userId });
   if (txs.length !== uniqueIds.length) {
     return fail("Có giao dịch không tồn tại");
+  }
+  if (txs.some((tx) => tx.type === "debt")) {
+    return fail(DEBT_LOCKED);
   }
 
   if (categoryId) {

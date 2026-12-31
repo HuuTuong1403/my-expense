@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { format } from "date-fns";
+import { useRouter } from "next/navigation";
 import { CalendarDays, Ellipsis, List, Search, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
 import { listCategories } from "@/actions/categories";
@@ -49,31 +50,15 @@ import { useDebounce } from "@/hooks/use-debounce";
 import { toVnDateKey } from "@/lib/date-range";
 import { formatDayLabel, formatVnd } from "@/lib/format";
 import type { ReceiptImage } from "@/lib/receipt-image";
+import { groupByDay } from "@/lib/transaction-groups";
 import type { TransactionClient } from "@/types";
 
-interface DayGroup {
-  dateKey: string;
-  items: TransactionClient[];
-  /** Thu − chi of the day. */
-  net: number;
-}
-
-function groupByDay(items: TransactionClient[]): DayGroup[] {
-  const groups = new Map<string, DayGroup>();
-  for (const item of items) {
-    const dateKey = toVnDateKey(item.occurredAt);
-    const group = groups.get(dateKey) ?? { dateKey, items: [], net: 0 };
-    groups.set(dateKey, group);
-    group.items.push(item);
-    if (item.type !== "transfer") {
-      group.net += item.type === "income" ? item.amount : -item.amount;
-    }
-  }
-  return [...groups.values()];
-}
+/** Debts are changed on their own page, so their rows cannot be ticked. */
+const isSelectable = (item: TransactionClient) => item.type !== "debt";
 
 export function TransactionList({ initialSearch = false }: { initialSearch?: boolean }) {
   const queryClient = useQueryClient();
+  const router = useRouter();
   const { selectedWalletId } = useSelectedWallet();
   const [filters, setFilters] = useState<TransactionFilterState>(DEFAULT_FILTER);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -170,7 +155,9 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
   const deletesInstallment = items.some(
     (item) => item.installmentId && selected.includes(item.id),
   );
-  const allSelected = items.length > 0 && items.every((item) => selected.includes(item.id));
+  const selectableIds = items.filter(isSelectable).map((item) => item.id);
+  const allSelected =
+    selectableIds.length > 0 && selectableIds.every((id) => selected.includes(id));
 
   function toggleItem(id: string) {
     setSelected((current) =>
@@ -344,27 +331,34 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
           />
           {items.length > 0 ? (
             <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 pr-2 pl-4.25 text-sm font-medium">
-              <Checkbox
-                checked={allSelected}
-                onCheckedChange={(checked) =>
-                  setSelected(checked === true ? items.map((item) => item.id) : [])
-                }
-              />
+              {selectableIds.length > 0 ? (
+                <Checkbox
+                  checked={allSelected}
+                  onCheckedChange={(checked) =>
+                    setSelected(checked === true ? selectableIds : [])
+                  }
+                />
+              ) : null}
               {listQuery.hasNextPage ? "Chọn tất cả dòng đã tải" : "Chọn tất cả"}
             </label>
           ) : null}
           {groups.map((group) => {
-            const dayChecked = group.items.every((item) => selected.includes(item.id));
+            const selectable = group.items.filter(isSelectable);
+            const dayChecked = selectable.every((item) => selected.includes(item.id));
             return (
               <section key={group.dateKey} className="space-y-2">
                 <div className="flex items-center justify-between gap-3 pr-1 pl-4.25 text-[0.8125rem] leading-[1.125rem] font-medium">
                   <label className="flex min-h-9 cursor-pointer items-center gap-3 text-muted-foreground">
-                    <Checkbox
-                      checked={dayChecked}
-                      disabled={pendingDay === group.dateKey}
-                      aria-label={`Chọn cả ngày ${formatDayLabel(group.dateKey, today)}`}
-                      onCheckedChange={(checked) => void toggleDay(group.dateKey, checked === true)}
-                    />
+                    {selectable.length > 0 ? (
+                      <Checkbox
+                        checked={dayChecked}
+                        disabled={pendingDay === group.dateKey}
+                        aria-label={`Chọn cả ngày ${formatDayLabel(group.dateKey, today)}`}
+                        onCheckedChange={(checked) =>
+                          void toggleDay(group.dateKey, checked === true)
+                        }
+                      />
+                    ) : null}
                     <h2>{formatDayLabel(group.dateKey, today)}</h2>
                   </label>
                   <p className={group.net < 0 ? "text-expense" : "text-income"}>
@@ -378,11 +372,20 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
                       key={item.id}
                       item={item}
                       selected={selected.includes(item.id)}
-                      onSelectedChange={() => toggleItem(item.id)}
-                      // Once something is ticked, the whole row ticks too.
-                      onClick={() =>
-                        selected.length > 0 ? toggleItem(item.id) : setEditing(item)
+                      onSelectedChange={
+                        isSelectable(item) ? () => toggleItem(item.id) : undefined
                       }
+                      keepCheckboxSpace
+                      // Once something is ticked, the whole row ticks too.
+                      onClick={() => {
+                        if (selected.length > 0) {
+                          if (isSelectable(item)) toggleItem(item.id);
+                        } else if (isSelectable(item)) {
+                          setEditing(item);
+                        } else {
+                          router.push(`/debts?confirm=${item.debtId}`);
+                        }
+                      }}
                       onViewReceipts={() => setViewer({ images: item.receipts, open: true })}
                     />
                   ))}
