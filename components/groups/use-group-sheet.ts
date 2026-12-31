@@ -20,6 +20,7 @@ import {
   TRY_AGAIN,
   WRITE_DENIED,
 } from "@/lib/group-form";
+import { refetchInterval } from "@/lib/group-live";
 import type { CellChange } from "@/lib/group-rows";
 import { canWrite } from "@/lib/group-view";
 import { newObjectId } from "@/lib/object-id";
@@ -27,8 +28,6 @@ import { applyOverlay, newerView, type Overlay } from "@/lib/sheet-overlay";
 import type { SendResult } from "@/lib/sheet-sender";
 import { SheetWriter } from "@/lib/sheet-writer";
 import type { GroupSheet, GroupView } from "@/types";
-
-const POLL_MS = 10_000;
 
 type WriteAnswer = { success: true; data: { version: number } } | { success: false; error: string };
 
@@ -177,7 +176,8 @@ export function useSheetWrites(ref: GroupRef) {
 
 /**
  * The group behind a link or an id, with the changes made here on top. `poll`
- * is for when nothing else tells that the sheet changed.
+ * is for when nothing else tells that the sheet changed; without it, it is still
+ * asked for now and then.
  */
 export function useGroupSheet(ref: GroupRef, { poll = true }: { poll?: boolean } = {}) {
   const queryClient = useQueryClient();
@@ -193,7 +193,7 @@ export function useGroupSheet(ref: GroupRef, { poll = true }: { poll?: boolean }
     },
     staleTime: 0,
     // Only while the tab is visible.
-    refetchInterval: poll ? POLL_MS : false,
+    refetchInterval: refetchInterval(!poll),
     refetchOnWindowFocus: "always",
   });
 
@@ -217,8 +217,9 @@ export function useGroupSheet(ref: GroupRef, { poll = true }: { poll?: boolean }
   return {
     view,
     isError,
-    refetch: async () => {
-      await refetch();
+    /** `join`: a request that is already on its way will do. */
+    refetch: async ({ join = false }: { join?: boolean } = {}) => {
+      await refetch({ cancelRefetch: !join });
     },
     addRow,
     saveCell,

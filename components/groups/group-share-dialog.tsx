@@ -31,18 +31,20 @@ const MODES: { value: GroupMode; label: string; detail: string; icon: LucideIcon
 
 interface GroupShareDialogProps {
   sheet: GroupSheet;
+  /** Ids of the people who have the sheet open. */
+  viewing: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function GroupShareDialog({ sheet, open, onOpenChange }: GroupShareDialogProps) {
+export function GroupShareDialog({ sheet, viewing, open, onOpenChange }: GroupShareDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent aria-describedby={undefined} onOpenAutoFocus={focusDialog}>
         <DialogHeader>
           <DialogTitle>Chia sẻ nhóm</DialogTitle>
         </DialogHeader>
-        <SharePanel key={sheet.id} sheet={sheet} />
+        <SharePanel key={sheet.id} sheet={sheet} viewing={viewing} />
       </DialogContent>
     </Dialog>
   );
@@ -50,7 +52,7 @@ export function GroupShareDialog({ sheet, open, onOpenChange }: GroupShareDialog
 
 const noSubscription = () => () => {};
 
-function SharePanel({ sheet }: { sheet: GroupSheet }) {
+function SharePanel({ sheet, viewing }: Pick<GroupShareDialogProps, "sheet" | "viewing">) {
   const fieldId = useId();
   const linkRef = useRef<HTMLInputElement>(null);
   const { pending, run } = useAction();
@@ -213,7 +215,11 @@ function SharePanel({ sheet }: { sheet: GroupSheet }) {
                     {member.name}
                   </span>
                   <span className="block text-[0.8125rem] leading-[1.125rem] text-muted-foreground">
-                    {index === 0 ? "Bạn · người tạo" : joinedText(member, sheet.today)}
+                    {index === 0
+                      ? "Bạn · người tạo"
+                      : viewing.includes(member.id)
+                        ? "Đang xem"
+                        : joinedText(member, sheet.today)}
                   </span>
                 </span>
                 {index > 0 && member.claimed ? (

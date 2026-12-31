@@ -9,7 +9,8 @@ import { GroupFormDialog } from "@/components/groups/group-form-dialog";
 import { GroupShareDialog } from "@/components/groups/group-share-dialog";
 import { GroupSheetView } from "@/components/groups/group-sheet-view";
 import { GroupSummary } from "@/components/groups/group-summary";
-import { useGroupSheet } from "@/components/groups/use-group-sheet";
+import { GroupViewers } from "@/components/groups/group-viewers";
+import { useLiveGroupSheet } from "@/components/groups/use-group-realtime";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -20,17 +21,18 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { GroupRef } from "@/lib/group-access";
+import type { OtherPerson } from "@/lib/group-live";
 import type { CellAt } from "@/lib/sheet-navigation";
 import type { GroupSheet } from "@/types";
-
-const NOBODY: { memberId: string; at: CellAt | null }[] = [];
 
 /** The owner's page of one group. Mount it with the id as key. */
 export function GroupPage({ id }: { id: string }) {
   const groupRef = useMemo<GroupRef>(() => ({ groupId: id }), [id]);
-  const { view, isError, refetch } = useGroupSheet(groupRef);
   // Already on the way to the list: the group is gone, which is no news here.
   const [deleted, setDeleted] = useState(false);
+  const { view, isError, refetch, others, setActiveCell } = useLiveGroupSheet(groupRef, {
+    enabled: !deleted,
+  });
 
   if (deleted || (!view && !isError)) {
     return (
@@ -55,7 +57,13 @@ export function GroupPage({ id }: { id: string }) {
   if (view.state !== "sheet") return <GroupMissing />;
 
   return (
-    <OwnerSheet sheet={view.sheet} groupRef={groupRef} onDeleted={() => setDeleted(true)} />
+    <OwnerSheet
+      sheet={view.sheet}
+      groupRef={groupRef}
+      others={others}
+      onActiveCell={setActiveCell}
+      onDeleted={() => setDeleted(true)}
+    />
   );
 }
 
@@ -82,19 +90,26 @@ export function GroupMissing() {
 interface OwnerSheetProps {
   sheet: GroupSheet;
   groupRef: GroupRef;
+  others: OtherPerson[];
+  onActiveCell: (at: CellAt | null) => void;
   onDeleted: () => void;
 }
 
-function OwnerSheet({ sheet, groupRef, onDeleted }: OwnerSheetProps) {
+function OwnerSheet({ sheet, groupRef, others, onActiveCell, onDeleted }: OwnerSheetProps) {
   const router = useRouter();
   const [dialog, setDialog] = useState<"edit" | "share" | "delete" | null>(null);
   useShareLink(() => setDialog("share"));
+
+  const viewing = others.map((person) => person.memberId);
+  // Oneself only in company: alone it says nothing.
+  if (sheet.memberId && viewing.length) viewing.push(sheet.memberId);
 
   const show = (name: typeof dialog) => (open: boolean) => setDialog(open ? name : null);
 
   return (
     <div className="grid grid-cols-1 gap-3 md:gap-4.5">
       <GroupHeader title={sheet.name} subtitle={<GroupSummary sheet={sheet} />}>
+        <GroupViewers members={sheet.members} viewing={viewing} ownId={sheet.memberId} counted />
         <Button
           variant="secondary"
           className="hidden md:inline-flex"
@@ -133,7 +148,7 @@ function OwnerSheet({ sheet, groupRef, onDeleted }: OwnerSheetProps) {
         </DropdownMenu>
       </GroupHeader>
 
-      <GroupSheetView sheet={sheet} groupRef={groupRef} others={NOBODY} />
+      <GroupSheetView sheet={sheet} groupRef={groupRef} others={others} onActiveCell={onActiveCell} />
 
       <GroupFormDialog
         sheet={sheet}
@@ -141,7 +156,12 @@ function OwnerSheet({ sheet, groupRef, onDeleted }: OwnerSheetProps) {
         onOpenChange={show("edit")}
         onSaved={() => {}}
       />
-      <GroupShareDialog sheet={sheet} open={dialog === "share"} onOpenChange={show("share")} />
+      <GroupShareDialog
+        sheet={sheet}
+        viewing={viewing}
+        open={dialog === "share"}
+        onOpenChange={show("share")}
+      />
       <DeleteGroupDialog
         group={sheet}
         open={dialog === "delete"}

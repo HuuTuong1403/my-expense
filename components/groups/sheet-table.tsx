@@ -11,6 +11,7 @@ import {
   frozenOffset,
 } from "@/components/groups/sheet-layout";
 import { SheetRow } from "@/components/groups/sheet-row";
+import type { OtherPerson } from "@/lib/group-live";
 import type { Fund, GroupTotals } from "@/lib/group-split";
 import { isMoneyColumn, type CellAt, type SheetColumn } from "@/lib/sheet-navigation";
 import { rowOfKey } from "@/lib/sheet-overlay";
@@ -27,7 +28,7 @@ interface SheetTableProps {
   editable: boolean;
   unsaved: ReadonlySet<string>;
   slow: ReadonlySet<string>;
-  others: { memberId: string; at: CellAt | null }[];
+  others: OtherPerson[];
   /** The cell being typed in, and its field. */
   editingAt?: CellAt;
   editor?: React.ReactNode;

@@ -7,16 +7,16 @@ import { GroupFull, GroupGone } from "@/components/groups/group-full";
 import { GroupLinkHeader, ReaderTag } from "@/components/groups/group-link-header";
 import { GroupSheetView } from "@/components/groups/group-sheet-view";
 import { GroupSummary } from "@/components/groups/group-summary";
+import { GroupViewers } from "@/components/groups/group-viewers";
 import { PickName } from "@/components/groups/pick-name";
-import { useGroupSheet } from "@/components/groups/use-group-sheet";
+import { useLiveGroupSheet } from "@/components/groups/use-group-realtime";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { GroupRef } from "@/lib/group-access";
+import type { OtherPerson } from "@/lib/group-live";
 import { linkScreen, type LinkScreen } from "@/lib/group-view";
 import type { CellAt } from "@/lib/sheet-navigation";
 import type { GroupSheet, GroupView } from "@/types";
-
-const NOBODY: { memberId: string; at: CellAt | null }[] = [];
 
 interface GroupLinkPageProps {
   token: string;
@@ -27,7 +27,7 @@ interface GroupLinkPageProps {
 export function GroupLinkPage({ token, signedIn }: GroupLinkPageProps) {
   const router = useRouter();
   const groupRef = useMemo<GroupRef>(() => ({ token }), [token]);
-  const { view, isError, refetch } = useGroupSheet(groupRef);
+  const { view, isError, refetch, others, setActiveCell } = useLiveGroupSheet(groupRef);
   const screen = view && linkScreen(view);
   const madeReader = useMadeReader(screen);
 
@@ -48,6 +48,8 @@ export function GroupLinkPage({ token, signedIn }: GroupLinkPageProps) {
             view={view}
             groupRef={groupRef}
             madeReader={madeReader}
+            others={others}
+            onActiveCell={setActiveCell}
             refetch={refetch}
           />
         ) : isError && !ownGroupId ? (
@@ -80,14 +82,19 @@ function useMadeReader(screen: LinkScreen | undefined): boolean {
   return madeReader;
 }
 
-interface ScreenProps extends GroupLinkPageProps {
-  view: GroupView;
+interface LiveProps {
   groupRef: GroupRef;
   madeReader: boolean;
+  others: OtherPerson[];
+  onActiveCell: (at: CellAt | null) => void;
+}
+
+interface ScreenProps extends GroupLinkPageProps, LiveProps {
+  view: GroupView;
   refetch: () => Promise<void>;
 }
 
-function Screen({ token, signedIn, view, groupRef, madeReader, refetch }: ScreenProps) {
+function Screen({ token, signedIn, view, refetch, ...live }: ScreenProps) {
   switch (view.state) {
     case "pick":
       return <PickName token={token} view={view} signedIn={signedIn} refetch={refetch} />;
@@ -96,17 +103,15 @@ function Screen({ token, signedIn, view, groupRef, madeReader, refetch }: Screen
     case "gone":
       return <GroupGone />;
     case "sheet":
-      return <GuestSheet sheet={view.sheet} groupRef={groupRef} madeReader={madeReader} />;
+      return <GuestSheet sheet={view.sheet} {...live} />;
   }
 }
 
-interface GuestSheetProps {
+interface GuestSheetProps extends LiveProps {
   sheet: GroupSheet;
-  groupRef: GroupRef;
-  madeReader: boolean;
 }
 
-function GuestSheet({ sheet, groupRef, madeReader }: GuestSheetProps) {
+function GuestSheet({ sheet, groupRef, madeReader, others, onActiveCell }: GuestSheetProps) {
   const reader = sheet.role === "reader";
   const ownName = sheet.members.find((member) => member.id === sheet.memberId)?.name;
 
@@ -117,6 +122,7 @@ function GuestSheet({ sheet, groupRef, madeReader }: GuestSheetProps) {
           <h1 className="min-w-0 flex-1 text-[1.0625rem] leading-6 font-semibold break-words md:text-[1.375rem] md:leading-7">
             {sheet.name}
           </h1>
+          <GroupViewers members={sheet.members} viewing={others.map((other) => other.memberId)} />
           {reader ? <ReaderTag className="sm:hidden" /> : null}
         </div>
         <p className="text-[0.8125rem] leading-[1.125rem] font-medium break-words text-muted-foreground">
@@ -143,7 +149,7 @@ function GuestSheet({ sheet, groupRef, madeReader }: GuestSheetProps) {
           ) : null}
         </div>
       </div>
-      <GroupSheetView sheet={sheet} groupRef={groupRef} others={NOBODY} />
+      <GroupSheetView sheet={sheet} groupRef={groupRef} others={others} onActiveCell={onActiveCell} />
     </div>
   );
 }

@@ -17,6 +17,7 @@ import { useWideScreen } from "@/hooks/use-wide-screen";
 import { formatAmountText } from "@/lib/amount-expression";
 import { shortDate } from "@/lib/debt";
 import type { GroupRef } from "@/lib/group-access";
+import type { OtherPerson } from "@/lib/group-live";
 import { groupTotals, splitRow, type Fund } from "@/lib/group-split";
 import type { KeypadKey } from "@/lib/keypad";
 import { moneyHint, pressCellKey } from "@/lib/sheet-cells";
@@ -32,8 +33,8 @@ interface GroupSheetViewProps {
   /** As `useGroupSheet` returns it, with the changes made here on top. */
   sheet: GroupSheet;
   groupRef: GroupRef;
-  /** Where the other people are; `at` is null for someone who only watches. */
-  others: { memberId: string; at: CellAt | null }[];
+  /** Where the other people are. */
+  others: OtherPerson[];
   /** Must keep its identity between renders. */
   onActiveCell?: (at: CellAt | null) => void;
 }
