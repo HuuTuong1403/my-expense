@@ -53,9 +53,9 @@ export function useSheetEditing(options: SheetEditingOptions) {
   if (state && !editing) {
     // Closed for good: the cell must not open again by itself if the row comes back.
     setState(null);
-    if (!editable) {
-      if (state.draft !== state.start) setLost({ message: NOT_SAVED });
-    } else if (!row) setLost({ message: ROW_GONE });
+    if (editable && !row) setLost({ message: ROW_GONE });
+    // Nobody may edit any more, or the person of this column was removed.
+    else if (state.draft !== state.start) setLost({ message: NOT_SAVED });
   }
   useEffect(() => {
     if (lost) toast.error(lost.message, { id: lost.message });
@@ -85,12 +85,32 @@ export function useSheetEditing(options: SheetEditingOptions) {
     }
   }
 
+  /** A phone may end a hidden page without a word. The cell stays open, for coming back. */
+  function commitHidden() {
+    if (!editing || !row) return;
+    const { at, draft, start } = editing;
+    const change = cellChange(row, at.column, draft, start);
+    if (draft === start || change === "invalid") return;
+    if (change) saveCell(at.rowId, change);
+    // Leaving the cell later must not send the same again.
+    setState({ ...editing, start: draft });
+  }
+
   // Going back or to another page takes the field away without a blur event.
-  const commitLatest = useRef(commit);
+  const latest = useRef({ commit, commitHidden });
   useLayoutEffect(() => {
-    commitLatest.current = commit;
+    latest.current = { commit, commitHidden };
   });
-  useEffect(() => () => commitLatest.current(), []);
+  useEffect(() => {
+    const onChange = () => {
+      if (document.visibilityState === "hidden") latest.current.commitHidden();
+    };
+    document.addEventListener("visibilitychange", onChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onChange);
+      latest.current.commit();
+    };
+  }, []);
   useLeaveWarning(editing !== null && editing.draft !== editing.start);
 
   function start(at: CellAt, pressed: boolean) {

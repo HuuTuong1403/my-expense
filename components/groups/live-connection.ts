@@ -1,5 +1,6 @@
 import type { RealtimeChannel, RealtimeClient } from "ably";
 import { getRealtimeGrantAction } from "@/actions/group-sheet";
+import { skipHungAction } from "@/components/groups/use-group-sheet";
 import type { GroupRef } from "@/lib/group-access";
 import { TRY_AGAIN } from "@/lib/group-form";
 import { isLive, readPresence, type Presence } from "@/lib/group-live";
@@ -7,11 +8,20 @@ import type { CellAt } from "@/lib/sheet-navigation";
 import type { RealtimeGrant } from "@/types";
 
 const CELL_DELAY_MS = 150;
+const DEVICE_LIMIT_MS = 8_000;
 
 /** "none": not set up, or refused. "later": could not be asked. */
 type GrantAnswer = RealtimeGrant | "none" | "later";
 
-async function requestGrant(ref: GroupRef): Promise<GrantAnswer> {
+/** The latest question for a permit. The answer also gives a new device its cookie. */
+let asked: Promise<GrantAnswer> | null = null;
+
+function requestGrant(ref: GroupRef): Promise<GrantAnswer> {
+  asked = askGrant(ref);
+  return asked;
+}
+
+async function askGrant(ref: GroupRef): Promise<GrantAnswer> {
   try {
     const result = await getRealtimeGrantAction(ref);
     if (result.success) return result.data ?? "none";
@@ -19,6 +29,25 @@ async function requestGrant(ref: GroupRef): Promise<GrantAnswer> {
   } catch {
     return "later";
   }
+}
+
+/**
+ * Waits until this device has its cookie, by which the server knows it again.
+ * Not for long: without one, picking a name still works and brings its own.
+ */
+export async function deviceReady(ref: GroupRef): Promise<void> {
+  const known = (asked ?? requestGrant(ref)).then((answer) =>
+    answer === "later" ? requestGrant(ref) : answer,
+  );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<"hung">((resolve) => {
+    timer = setTimeout(() => resolve("hung"), DEVICE_LIMIT_MS);
+  });
+  if ((await Promise.race([known, limit])) === "hung") {
+    asked = null;
+    skipHungAction();
+  }
+  clearTimeout(timer);
 }
 
 export interface LiveOptions {

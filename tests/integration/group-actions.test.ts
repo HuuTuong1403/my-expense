@@ -71,6 +71,7 @@ const written = (version: number) => ({ success: true, data: { version } });
 const invalid = failure("Dữ liệu không hợp lệ");
 const missing = failure("Không tìm thấy nhóm");
 const denied = failure("Bạn không còn quyền sửa bảng này");
+const signedOut = failure("Phiên đăng nhập đã hết hạn, hãy đăng nhập lại");
 const gone = failure("Dòng này vừa bị xóa");
 
 /** The device cookies of the visitors in these tests. */
@@ -137,7 +138,7 @@ async function announced() {
   await Promise.all(state.tasks);
   return fetchMock.mock.calls.map(([url, init]) => ({
     channel: decodeURIComponent(new URL(String(url)).pathname.split("/")[2]),
-    version: (JSON.parse(String(init!.body)) as { data: { version: number } }).data.version,
+    version: (JSON.parse(JSON.parse(String(init!.body)).data) as { version: number }).version,
   }));
 }
 
@@ -429,6 +430,8 @@ describe("getGroupViewAction", () => {
     const editor = await sheet();
     expect(editor).toMatchObject({ role: "editor", memberId: ids[1] });
     expect(editor).not.toHaveProperty("linkPath");
+    expect(editor.members.map((member) => member.joinedAt)).toEqual([null, null, null]);
+    expect(editor.members.map((member) => member.claimed)).toEqual([true, true, false]);
     expectNoSecrets(editor);
 
     asOwner();
@@ -438,6 +441,7 @@ describe("getGroupViewAction", () => {
       const reader = await sheet();
       expect(reader).toMatchObject({ role: "reader", memberId: null, mode: "read" });
       expect(reader).not.toHaveProperty("linkPath");
+      expect(reader.members.map((member) => member.joinedAt)).toEqual([null, null, null]);
       expectNoSecrets(reader);
     }
     expect(state.cookies.size).toBe(0);
@@ -446,9 +450,18 @@ describe("getGroupViewAction", () => {
   it("is gone for a dead link and for someone else's group id", async () => {
     asGuest();
     expect(await view({ token: "x".repeat(22) })).toEqual({ state: "gone" });
-    expect(await view({ groupId })).toEqual({ state: "gone" });
     asGuest(undefined, newId());
     expect(await view({ groupId })).toEqual({ state: "gone" });
+    expect(await view({ groupId: newId() })).toEqual({ state: "gone" });
+  });
+
+  it("asks a signed-out visitor of an id to sign in, whether the group exists or not", async () => {
+    for (const device of [undefined, DEVICE_B]) {
+      asGuest(device);
+      for (const id of [groupId, newId()]) {
+        expect(await view({ groupId: id })).toEqual({ state: "signedOut" });
+      }
+    }
   });
 
   it("is gone for a malformed link, whoever asks", async () => {
@@ -558,6 +571,18 @@ describe("claimMemberAction", () => {
     expect(await claimMemberAction({ token, memberId: ids[2] })).toEqual(done);
     expect(cookie()[0].value).not.toBe("short");
     expect((await stored()).members[2].deviceHash).toBe(sha(cookie()[0].value));
+  });
+
+  it("lets the same device in again when the answer got lost", async () => {
+    // Without realtime too: asking for its permit gives the device a cookie.
+    vi.stubEnv("ABLY_API_KEY", "");
+    asGuest();
+    await getRealtimeGrantAction(link());
+    const before = new Map(state.cookies);
+    expect(await claimMemberAction({ token, memberId: ids[1] })).toEqual(done);
+    state.cookies = before;
+    expect(await claimMemberAction({ token, memberId: ids[1] })).toEqual(done);
+    expect(await view()).toMatchObject({ state: "sheet", sheet: { memberId: ids[1] } });
   });
 
   it("sets no cookie and announces nothing when it fails", async () => {
@@ -707,6 +732,14 @@ describe("row actions", () => {
     expect(
       await setCellAction({ ref: { ...link(), ...claims }, rowId: newId(), change } as never),
     ).toEqual(invalid);
+    // Signed out: an id says nothing about the group.
+    for (const id of [groupId, newId()]) {
+      const ref = { groupId: id };
+      expect(await addRowAction({ ref, row: row() })).toEqual(signedOut);
+      expect(await setCellAction({ ref, rowId: newId(), change })).toEqual(signedOut);
+      expect(await deleteRowAction({ ref, rowId: newId() })).toEqual(signedOut);
+    }
+    asGuest(DEVICE_C, newId());
     expect(await addRowAction({ ref: { groupId }, row: row() })).toEqual(missing);
     expect(await rows()).toEqual([]);
   });
@@ -812,6 +845,14 @@ describe("getRealtimeGrantAction", () => {
     vi.stubEnv("ABLY_API_KEY", "");
     asGuest();
     expect(await getRealtimeGrantAction(link())).toEqual({ success: true, data: null });
+    // The device is known from here on, before it picks a name.
+    expect(state.cookieCalls).toHaveLength(1);
+    expect(state.cookieCalls[0].options).toMatchObject({ httpOnly: true, sameSite: "lax" });
+    forget();
+    expect(await getRealtimeGrantAction(link())).toEqual({ success: true, data: null });
+    asOwner();
+    expect(await getRealtimeGrantAction({ groupId })).toEqual({ success: true, data: null });
+    expect(state.cookieCalls).toEqual([]);
     expect(await getRealtimeGrantAction({ token: "x".repeat(22) })).toEqual(missing);
   });
 });

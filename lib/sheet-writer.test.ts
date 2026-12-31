@@ -276,6 +276,58 @@ describe("SheetWriter", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("takes a new row for created when it arrives, and sends its waiting cells", async () => {
+    const { writer, calls, answer, flush, state, messages } = setup();
+    void writer.addRow(row("1"));
+    writer.saveCell("1", amount(1));
+    await flush();
+    await answer(lost);
+    expect(state(KEY)).toBe("failed");
+    writer.prune(5, ["1"]);
+    await flush();
+    expect(writer.getOverlay().rows.size).toBe(0);
+    expect(calls).toEqual(["add 1", "1 amount 1"]);
+    await answer(ok(6));
+    expect(state(KEY)).toBe("saved");
+    // Deleted by someone else afterwards: nothing brings it back.
+    writer.prune(7, []);
+    writer.retry("1");
+    writer.saveCell("1", amount(2));
+    await flush();
+    await answer(refused("gone"));
+    expect(calls).toEqual(["add 1", "1 amount 1", "1 amount 2"]);
+    expect(messages).toEqual(["gone"]);
+    expect(writer.getOverlay()).toEqual({ rows: new Map(), cells: new Map() });
+  });
+
+  it("says so when such a row is deleted before its cells got through", async () => {
+    const { writer, calls, answer, flush, messages } = setup();
+    void writer.addRow(row("1"));
+    writer.saveCell("1", amount(1));
+    await flush();
+    await answer(lost);
+    writer.prune(5, ["1"]);
+    await flush();
+    await answer(lost);
+    writer.prune(6, []);
+    writer.retry("1");
+    await flush();
+    expect(messages).toEqual([ROW_GONE]);
+    expect(calls).toEqual(["add 1", "1 amount 1"]);
+  });
+
+  it("still sends an undo when data from before the delete arrives", async () => {
+    const { writer, calls, answer, flush } = setup();
+    void writer.deleteRow("1");
+    await flush();
+    await answer(ok(5));
+    writer.saveCell("2", amount(1));
+    void writer.addRow(row("1"));
+    writer.prune(4, ["1", "2"]);
+    await answer(ok(6));
+    expect(calls).toEqual(["delete 1", "2 amount 1", "add 1"]);
+  });
+
   it("stays quiet about a row deleted here", async () => {
     const { writer, answer, flush, messages } = setup();
     writer.saveCell("1", amount(1));

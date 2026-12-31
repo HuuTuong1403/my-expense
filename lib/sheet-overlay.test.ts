@@ -3,10 +3,12 @@ import {
   EMPTY_OVERLAY,
   applyChange,
   applyOverlay,
+  arrivedRows,
   cellKey,
   lostRows,
   newerView,
   pruneOverlay,
+  type AddEntry,
   type CellEntry,
   type Overlay,
   type RowEntry,
@@ -101,6 +103,36 @@ describe("pruneOverlay", () => {
       const rows = rowsOf("2", { seq: 1, kind: "add", row: row("2"), status: failed });
       expect(pruneOverlay({ rows, cells }, 5, ["1"]).cells.size).toBe(1);
     }
+  });
+});
+
+describe("a row created here that the arrived data has", () => {
+  const add = (status: RowEntry["status"], since?: number) =>
+    rowsOf("2", { seq: 1, kind: "add", row: row("2"), status, since });
+
+  it("counts as created, also without an answer", () => {
+    for (const status of [failed, saving]) {
+      const overlay = { rows: add(status), cells: cell("2", 7, failed) };
+      expect(arrivedRows(overlay, 5, ["1", "2"])).toEqual(["2"]);
+      const next = pruneOverlay(overlay, 5, ["1", "2"]);
+      expect(next.rows.size).toBe(0);
+      expect(next.cells).toEqual(overlay.cells);
+      expect(arrivedRows(overlay, 5, ["1"])).toEqual([]);
+    }
+  });
+
+  it("is not taken for the row as it was before it was deleted", () => {
+    const overlay = { rows: add(saving, 6), cells: new Map() };
+    expect(arrivedRows(overlay, 5, ["2"])).toEqual([]);
+    expect(pruneOverlay(overlay, 5, ["2"])).toBe(overlay);
+    expect(arrivedRows(overlay, 7, ["2"])).toEqual(["2"]);
+  });
+
+  it("is an ordinary row for a delete on its way", () => {
+    const added: AddEntry = { seq: 1, kind: "add", row: row("2"), status: failed };
+    const rows = rowsOf("2", { seq: 2, kind: "delete", status: saving, added });
+    const next = pruneOverlay({ rows, cells: new Map() }, 5, ["2"]);
+    expect(next.rows.get("2")).toEqual({ seq: 2, kind: "delete", status: saving });
   });
 });
 

@@ -105,7 +105,7 @@ Server kiểm tra lại ở **mỗi** lần ghi; giao diện chỉ phản ánh.
 
 **Nhận diện người vào link:**
 
-- Lần đầu chọn tên, server đặt cookie `group_device` (256 bit ngẫu nhiên, `httpOnly`, `secure`, `sameSite=lax`, 400 ngày) và lưu mã băm SHA-256 vào thành viên. Một cookie dùng cho mọi nhóm.
+- Mở link mà chưa giữ tên nào, server đặt cookie `group_device` (256 bit ngẫu nhiên, `httpOnly`, `secure`, `sameSite=lax`, 400 ngày) khi trang xin giấy phép realtime, kể cả khi chưa cấu hình Ably. Nhờ vậy máy có cookie trước khi chọn tên: mất câu trả lời thì chọn lại vẫn được nhận ra. Chọn tên thì lưu mã băm SHA-256 của cookie vào thành viên (chưa có cookie thì đặt lúc này). Một cookie dùng cho mọi nhóm.
 - Nếu đang đăng nhập, thành viên còn được gắn `userId`, nên đổi máy vẫn vào được.
 - Chọn tên trước rồi mới đăng nhập: lần mở lại nhóm sẽ gắn tài khoản vào tên đó, trừ khi tài khoản đã có tên khác trong nhóm; khi ấy dùng tên của tài khoản.
 - Hai người chọn cùng một tên cùng lúc: cập nhật có điều kiện "tên còn trống", người sau nhận "Tên này vừa có người chọn".

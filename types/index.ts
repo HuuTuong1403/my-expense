@@ -291,6 +291,7 @@ export type GroupMode = "read" | "edit";
 export interface GroupMemberClient {
   id: string;
   name: string;
+  /** Only told to the owner. */
   joinedAt: string | null;
   claimed: boolean;
 }
@@ -335,6 +336,8 @@ export type GroupView =
   | { state: "sheet"; sheet: GroupSheet }
   | { state: "pick"; name: string; members: { id: string; name: string; claimed: boolean }[] }
   | { state: "full"; name: string; memberCount: number }
+  /** Asked for by id without a session; says nothing about whether the group exists. */
+  | { state: "signedOut" }
   | { state: "gone" };
 
 export interface RealtimeGrant {

@@ -11,7 +11,13 @@ import {
   type GroupRef,
   type Visitor,
 } from "@/lib/group-access";
-import { GROUP_NOT_FOUND, ROW_GONE, TRY_AGAIN, WRITE_DENIED } from "@/lib/group-form";
+import {
+  GROUP_NOT_FOUND,
+  ROW_GONE,
+  SIGNED_OUT,
+  TRY_AGAIN,
+  WRITE_DENIED,
+} from "@/lib/group-form";
 import { hashDevice, newDeviceToken, readDeviceToken, saveDeviceToken } from "@/lib/group-device";
 import { claimMember, linkAccount } from "@/lib/group-members";
 import { announce, channelName, realtimeConfigured, realtimeToken } from "@/lib/group-realtime";
@@ -96,7 +102,7 @@ async function toSheet(
     members: group.members.map((member) => ({
       id: String(member._id),
       name: member.name,
-      joinedAt: member.joinedAt ? member.joinedAt.toISOString() : null,
+      joinedAt: role === "owner" && member.joinedAt ? member.joinedAt.toISOString() : null,
       claimed: Boolean(member.userId || member.deviceHash),
     })),
     fundEnabled: group.fundEnabled,
@@ -120,7 +126,12 @@ function isLinkOnly(ref: unknown): boolean {
   return typeof ref === "object" && ref !== null && "token" in ref && !("groupId" in ref);
 }
 
-/** Never sets a cookie: a device gets one only when it picks a name. */
+/** Only the owner has a group's id, and has to be signed in. The group is not looked up. */
+function needsLogin(ref: GroupRef, visitor: Visitor): boolean {
+  return "groupId" in ref && !visitor.userId;
+}
+
+/** Never sets a cookie: that is left to picking a name and to asking for a permit. */
 export async function getGroupViewAction(ref: GroupRef) {
   return guarded(async () => {
     const parsed = groupRefSchema.safeParse(ref);
@@ -129,6 +140,7 @@ export async function getGroupViewAction(ref: GroupRef) {
       return isLinkOnly(ref) ? ok<GroupView>({ state: "gone" }) : fail(INVALID);
     }
     const visitor = await currentVisitor();
+    if (needsLogin(parsed.data, visitor)) return ok<GroupView>({ state: "signedOut" });
     let access = await resolveGroupAccess(parsed.data, visitor);
     if (access && visitor.userId && visitor.deviceHash) {
       // A name picked before signing in goes to the account.
@@ -180,6 +192,7 @@ export async function claimMemberAction(input: { token: string; memberId: string
 /** Announces a write and tells its version, or says why nothing was written. */
 async function written(result: WriteResult, ref: GroupRef, visitor: Visitor) {
   if (typeof result === "string") {
+    if (needsLogin(ref, visitor)) return fail(SIGNED_OUT);
     if (result === "denied" && !(await resolveGroupAccess(ref, visitor))) return fail(GROUP_NOT_FOUND);
     return fail(REFUSED[result]);
   }
@@ -217,7 +230,11 @@ export async function deleteRowAction(input: { ref: GroupRef; rowId: string }) {
   });
 }
 
-/** A permit to listen to the group's channel; null when realtime is not set up. */
+/**
+ * A permit to listen to the group's channel; null when realtime is not set up.
+ * Also gives a device without a name its cookie, before it picks one: if the
+ * answer to picking gets lost, the device is still the one that holds the name.
+ */
 export async function getRealtimeGrantAction(ref: GroupRef) {
   return guarded(async () => {
     const parsed = groupRefSchema.safeParse(ref);
@@ -229,19 +246,20 @@ export async function getRealtimeGrantAction(ref: GroupRef) {
       deviceHash: device ? hashDevice(device) : null,
     });
     if (!access) return fail(GROUP_NOT_FOUND);
-    if (!realtimeConfigured()) return ok<RealtimeGrant | null>(null);
 
     let clientId: string;
     if (access.memberId) {
       clientId = `m-${access.memberId}`;
     } else {
-      // The id stays the same for a device, to count as one user at Ably.
       if (!device) {
         device = newDeviceToken();
         await saveDeviceToken(device);
       }
+      // The id stays the same for a device, to count as one user at Ably.
       clientId = `d-${hashDevice(device).slice(0, 16)}`;
     }
+    if (!realtimeConfigured()) return ok<RealtimeGrant | null>(null);
+
     const { channelKey } = access.group;
     return ok<RealtimeGrant | null>({
       token: realtimeToken({

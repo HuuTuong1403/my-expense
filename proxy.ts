@@ -34,7 +34,14 @@ export const proxy = auth((request) => {
     return NextResponse.next();
   }
 
-  if (!isLoggedIn) {
+  // The Server Functions of an open group page answer for themselves that the
+  // login ran out. Redirected, they would fail like a lost connection.
+  const isGroupAction =
+    request.method === "POST" &&
+    request.headers.has("next-action") &&
+    pathname.startsWith("/groups/");
+
+  if (!isLoggedIn && !isGroupAction) {
     const loginUrl = new URL("/login", nextUrl);
     loginUrl.searchParams.set("callbackUrl", pathname + nextUrl.search);
     return NextResponse.redirect(loginUrl);

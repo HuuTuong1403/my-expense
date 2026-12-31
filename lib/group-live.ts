@@ -22,7 +22,7 @@ export function refetchInterval(live: boolean): number {
 
 /** A permit is good for one role, person and link; null: there is no channel. */
 export function permitKey(view: GroupView | undefined): string | null {
-  if (!view || view.state === "gone") return null;
+  if (!view || view.state === "gone" || view.state === "signedOut") return null;
   const sheet = view.state === "sheet" ? view.sheet : null;
   return [linkScreen(view), sheet?.memberId ?? "", sheet?.linkPath ?? ""].join("|");
 }

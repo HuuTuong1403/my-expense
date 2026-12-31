@@ -64,10 +64,13 @@ export function SheetCell(props: SheetCellProps) {
         {typed ? <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" /> : null}
         <span
           className={cn(
-            // One line when something else needs the room of the second.
-            column === "what" && !savingText && other === undefined
-              ? "line-clamp-2 leading-4 break-words"
-              : "truncate",
+            column === "what" && !editable
+              ? // A reader cannot open the cell to see the rest: the row grows instead.
+                cn("min-w-0 py-1 leading-4 break-words", other !== undefined && "pt-3 pb-0")
+              : // One line when something else needs the room of the second.
+                column === "what" && !savingText && other === undefined
+                ? "line-clamp-2 leading-4 break-words"
+                : "truncate",
             savingText && other !== undefined && "leading-4",
           )}
         >

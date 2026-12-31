@@ -2,6 +2,7 @@ import { ROW_GONE } from "@/lib/group-form";
 import type { CellChange } from "@/lib/group-rows";
 import {
   EMPTY_OVERLAY,
+  arrivedRows,
   cellKey,
   changedColumn,
   lostRows,
@@ -70,7 +71,14 @@ export class SheetWriter {
 
   /** Also restores a deleted row. `quiet`: the caller reports a refusal itself. */
   addRow(row: GroupRowClient, { quiet = false } = {}): Promise<SendResult> {
-    const entry: AddEntry = { seq: ++this.seq, kind: "add", row, status: SAVING };
+    const before = this.overlay.rows.get(row.id);
+    const since =
+      before?.kind === "add"
+        ? before.since
+        : before?.status.state === "saved"
+          ? before.status.version
+          : undefined;
+    const entry: AddEntry = { seq: ++this.seq, kind: "add", row, status: SAVING, since };
     this.deleted.delete(row.id);
     this.edit(({ rows }) => rows.set(row.id, entry));
     this.watch(entry.seq);
@@ -110,8 +118,11 @@ export class SheetWriter {
   /** Fresh data arrived. */
   prune(version: number, rowIds: string[]): void {
     const lost = lostRows(this.overlay, version, rowIds);
+    const arrived = arrivedRows(this.overlay, version, rowIds);
     this.set(pruneOverlay(this.overlay, version, rowIds));
     for (let i = 0; i < lost.length; i++) this.sender.onRefused(ROW_GONE);
+    // Created after all, only the answer was lost: from now on rows like any other.
+    arrived.forEach((rowId) => this.resendCells(rowId));
   }
 
   /**

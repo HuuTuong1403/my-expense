@@ -17,6 +17,7 @@ import {
   GROUP_NOT_FOUND,
   NOT_SAVED,
   ROW_GONE,
+  SIGNED_OUT,
   TRY_AGAIN,
   WRITE_DENIED,
 } from "@/lib/group-form";
@@ -33,8 +34,8 @@ type WriteAnswer = { success: true; data: { version: number } } | { success: fal
 
 function toResult(answer: WriteAnswer): SendResult {
   if (answer.success) return { ok: true, version: answer.data.version };
-  const reason =
-    answer.error === ROW_GONE ? "gone" : answer.error === TRY_AGAIN ? "failed" : "refused";
+  const again = answer.error === TRY_AGAIN || answer.error === SIGNED_OUT;
+  const reason = answer.error === ROW_GONE ? "gone" : again ? "failed" : "refused";
   return { ok: false, reason, message: answer.error };
 }
 
@@ -63,7 +64,7 @@ function sheetQueryKey(ref: GroupRef) {
  * with the next. That is how Next works today, not something it promises: should
  * it change, later saves wait for the old request again and stay marked.
  */
-function skipHungAction() {
+export function skipHungAction() {
   window.history.replaceState(null, "", window.location.href);
 }
 
@@ -108,8 +109,9 @@ function createSession(queryClient: QueryClient, ref: GroupRef) {
     },
     saveCell(rowId: string, change: CellChange): void {
       const view = queryClient.getQueryData<GroupView>(queryKey);
-      // The text of a cell that was open when the sheet was taken away.
-      if (view && !canWrite(view)) report(NOT_SAVED);
+      // The text of a cell that was open when the sheet was taken away. Without
+      // a login it waits until its owner is back.
+      if (view && view.state !== "signedOut" && !canWrite(view)) report(NOT_SAVED);
       else writer.saveCell(rowId, change);
     },
     async deleteRow(rowId: string): Promise<void> {
@@ -184,7 +186,7 @@ export function useGroupSheet(ref: GroupRef, { poll = true }: { poll?: boolean }
   const queryKey = sheetQueryKey(ref);
   const { writer, overlay, addRow, saveCell, deleteRow, unsaved, retry } = useSheetWrites(ref);
 
-  const { data, isError, refetch } = useQuery({
+  const { data, isError, refetch, isFetchedAfterMount } = useQuery({
     queryKey,
     queryFn: async () => {
       const result = await getGroupViewAction(ref);
@@ -208,11 +210,11 @@ export function useGroupSheet(ref: GroupRef, { poll = true }: { poll?: boolean }
     if ("token" in ref && data && !canWrite(data) && writer.discardFailed()) report(NOT_SAVED);
   }, [ref, data, overlay, writer]);
 
-  const view = useMemo<GroupView | undefined>(
-    () =>
-      data?.state === "sheet" ? { ...data, sheet: withOverlay(data.sheet, overlay) } : data,
-    [data, overlay],
-  );
+  const view = useMemo<GroupView | undefined>(() => {
+    // From before signing in: the answer to the new login is on its way.
+    if (data?.state === "signedOut" && !isFetchedAfterMount) return undefined;
+    return data?.state === "sheet" ? { ...data, sheet: withOverlay(data.sheet, overlay) } : data;
+  }, [data, overlay, isFetchedAfterMount]);
 
   return {
     view,

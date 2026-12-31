@@ -62,7 +62,8 @@ export async function announce(channelKey: string, version: number): Promise<voi
         Authorization: `Basic ${Buffer.from(key.value).toString("base64")}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ data: { version } }),
+      // Marked as JSON text, which the client library turns back into an object.
+      body: JSON.stringify({ data: JSON.stringify({ version }), encoding: "json" }),
       signal: AbortSignal.timeout(PUBLISH_LIMIT_MS),
     });
     if (!response.ok) console.error("[realtime] announce failed", response.status);

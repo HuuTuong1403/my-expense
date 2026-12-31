@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check } from "lucide-react";
 import { toast } from "sonner";
 import { claimMemberAction } from "@/actions/group-sheet";
+import { deviceReady } from "@/components/groups/live-connection";
 import { MemberAvatar } from "@/components/groups/member-avatar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,7 @@ interface PickNameProps {
 export function PickName({ token, view, signedIn, refetch }: PickNameProps) {
   const [picked, setPicked] = useState("");
   const [pending, setPending] = useState(false);
+  const someTaken = view.members.some((member) => member.claimed);
   // Someone else may take the picked name while this page is open.
   const chosen = view.members.find((member) => member.id === picked && !member.claimed);
 
@@ -28,6 +30,8 @@ export function PickName({ token, view, signedIn, refetch }: PickNameProps) {
     if (!chosen || pending) return;
     setPending(true);
     try {
+      // If the answer below gets lost, the next try has to come from the same device.
+      await deviceReady({ token });
       const result = await claimMemberAction({ token, memberId: chosen.id });
       if (!result.success) toast.error(result.error);
       // Shows the sheet, or who took the name.
@@ -85,6 +89,12 @@ export function PickName({ token, view, signedIn, refetch }: PickNameProps) {
         })}
       </div>
 
+      {someTaken ? (
+        <p className="text-[0.8125rem] leading-[1.125rem] font-medium text-muted-foreground">
+          Tên của bạn đã có người chọn? Hãy{" "}
+          {signedIn ? "" : "đăng nhập tài khoản đã dùng, hoặc "}nhờ người tạo nhóm gỡ thiết bị cũ.
+        </p>
+      ) : null}
       <p className="text-[0.8125rem] leading-[1.125rem] font-medium text-muted-foreground">
         {signedIn
           ? "Tên gắn với tài khoản của bạn, đổi máy vẫn vào được."

@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { withCallbackUrl } from "@/lib/callback-url";
 import type { GroupRef } from "@/lib/group-access";
 import type { OtherPerson } from "@/lib/group-live";
 import type { CellAt } from "@/lib/sheet-navigation";
@@ -54,6 +55,7 @@ export function GroupPage({ id }: { id: string }) {
       </div>
     );
   }
+  if (view.state === "signedOut") return <GroupSignedOut id={id} />;
   if (view.state !== "sheet") return <GroupMissing />;
 
   return (
@@ -69,17 +71,47 @@ export function GroupPage({ id }: { id: string }) {
 
 export function GroupMissing() {
   return (
+    <GroupMessage
+      title="Không tìm thấy nhóm này"
+      text="Nhóm đã bị xóa, hoặc không phải nhóm do bạn tạo."
+    >
+      <Link href="/groups">Về danh sách nhóm</Link>
+    </GroupMessage>
+  );
+}
+
+/** Unsaved text stays with the page's data and is there again after signing in. */
+function GroupSignedOut({ id }: { id: string }) {
+  return (
+    <GroupMessage
+      title="Phiên đăng nhập đã hết hạn"
+      text="Đăng nhập lại để xem và sửa tiếp nhóm này."
+    >
+      <Link href={withCallbackUrl("/login", `/groups/${id}`)} prefetch={false}>
+        Đăng nhập
+      </Link>
+    </GroupMessage>
+  );
+}
+
+interface GroupMessageProps {
+  title: string;
+  text: string;
+  /** The link of the button. */
+  children: React.ReactNode;
+}
+
+function GroupMessage({ title, text, children }: GroupMessageProps) {
+  return (
     <div className="grid grid-cols-1 gap-4">
       <GroupHeader title="Chi tiêu nhóm" />
       <Card>
         <CardContent className="flex flex-col items-center gap-2 py-8 text-center">
           <Users className="size-8 text-muted-foreground" />
-          <p className="font-medium">Không tìm thấy nhóm này</p>
-          <p className="text-sm text-muted-foreground">
-            Nhóm đã bị xóa, hoặc không phải nhóm do bạn tạo.
-          </p>
+          <p className="font-medium">{title}</p>
+          <p className="text-sm text-muted-foreground">{text}</p>
           <Button className="mt-2" asChild>
-            <Link href="/groups">Về danh sách nhóm</Link>
+            {children}
           </Button>
         </CardContent>
       </Card>

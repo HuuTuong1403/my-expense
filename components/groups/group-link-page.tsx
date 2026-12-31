@@ -101,6 +101,8 @@ function Screen({ token, signedIn, view, refetch, ...live }: ScreenProps) {
     case "full":
       return <GroupFull token={token} view={view} signedIn={signedIn} refetch={refetch} />;
     case "gone":
+    // Never the answer to a link, which needs no login.
+    case "signedOut":
       return <GroupGone />;
     case "sheet":
       return <GuestSheet sheet={view.sheet} {...live} />;

@@ -1,7 +1,9 @@
 import { createHmac } from "node:crypto";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { Rest } from "ably";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { readVersion } from "@/lib/group-live";
 import { announce, realtimeConfigured, realtimeToken } from "@/lib/group-realtime";
 
 const env = { ABLY_API_KEY: "app.keyid:very-secret" };
@@ -104,7 +106,14 @@ describe("announce", () => {
       `Basic ${Buffer.from(env.ABLY_API_KEY).toString("base64")}`,
     );
     expect(request.headers["content-type"]).toBe("application/json");
-    expect(JSON.parse(body)).toEqual({ data: { version: 7 } });
+    expect(JSON.parse(body)).toEqual({ data: '{"version":7}', encoding: "json" });
+  });
+
+  it("reaches the listeners as an object", async () => {
+    await announce("chan-key", 7);
+    // What Ably passes on, read as its client library reads it.
+    const message = await Rest.Message.fromEncoded(JSON.parse(requests[0].body));
+    expect(readVersion(message.data)).toBe(7);
   });
 
   it("calls Ably by default", async () => {

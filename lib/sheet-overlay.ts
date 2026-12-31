@@ -25,6 +25,8 @@ export interface AddEntry {
   kind: "add";
   row: GroupRowClient;
   status: EntryStatus;
+  /** The version of the delete that this undoes: older data still has the row. */
+  since?: number;
 }
 
 export interface DeleteEntry {
@@ -99,6 +101,29 @@ export function applyOverlay(
   return added ? list.sort((a, b) => (a.id < b.id ? -1 : 1)) : list;
 }
 
+/** Created here without an answer yet, but the arrived data has the row. */
+function hasArrived(
+  entry: RowEntry | undefined,
+  version: number,
+  rowId: string,
+  existing: ReadonlySet<string>,
+): boolean {
+  return (
+    entry?.kind === "add" &&
+    entry.status.state !== "saved" &&
+    existing.has(rowId) &&
+    version > (entry.since ?? -1)
+  );
+}
+
+/** Rows whose creation turns out to be done. Cells may still be waiting for it. */
+export function arrivedRows(overlay: Overlay, version: number, rowIds: string[]): string[] {
+  const existing = new Set(rowIds);
+  return [...overlay.rows]
+    .filter(([rowId, entry]) => hasArrived(entry, version, rowId, existing))
+    .map(([rowId]) => rowId);
+}
+
 /** Rows with text that is not saved, which are no longer in the arrived data: deleted elsewhere. */
 export function lostRows(overlay: Overlay, version: number, rowIds: string[]): string[] {
   const existing = new Set(rowIds);
@@ -118,18 +143,26 @@ function hasOwnEntry(overlay: Overlay, rowId: string, version: number): boolean 
 /** Forgets what the arrived data includes, and the cells of rows that are gone. */
 export function pruneOverlay(overlay: Overlay, version: number, rowIds: string[]): Overlay {
   const existing = new Set(rowIds);
-  const rows = new Map(
-    [...overlay.rows].filter(([, entry]) => !isIncluded(entry.status, version)),
-  );
+  const rows = new Map<string, RowEntry>();
+  let changed = false;
+  for (const [rowId, entry] of overlay.rows) {
+    if (isIncluded(entry.status, version) || hasArrived(entry, version, rowId, existing)) {
+      changed = true;
+    } else if (entry.kind === "delete" && hasArrived(entry.added, version, rowId, existing)) {
+      const { seq, kind, status } = entry;
+      rows.set(rowId, { seq, kind, status });
+      changed = true;
+    } else {
+      rows.set(rowId, entry);
+    }
+  }
   const cells = new Map(
     [...overlay.cells].filter(
       ([, { rowId, status }]) =>
         !isIncluded(status, version) && (existing.has(rowId) || rows.has(rowId)),
     ),
   );
-  return rows.size === overlay.rows.size && cells.size === overlay.cells.size
-    ? overlay
-    : { rows, cells };
+  return changed || cells.size !== overlay.cells.size ? { rows, cells } : overlay;
 }
 
 /** The view to keep when `next` arrives: never an older version of the same sheet. */

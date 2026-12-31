@@ -11,6 +11,8 @@ export const ROW_GONE = "Dòng này vừa bị xóa";
 export const TRY_AGAIN = "Có lỗi xảy ra, hãy thử lại";
 export const WRITE_DENIED = "Bạn không còn quyền sửa bảng này";
 export const GROUP_NOT_FOUND = "Không tìm thấy nhóm";
+/** The owner's login ran out. Worth sending again after signing in. */
+export const SIGNED_OUT = "Phiên đăng nhập đã hết hạn, hãy đăng nhập lại";
 
 /** What the device says when a change is lost because its person may not edit any more. */
 export const NOT_SAVED = "Thay đổi vừa rồi chưa được lưu";

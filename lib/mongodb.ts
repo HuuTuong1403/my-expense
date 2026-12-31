@@ -30,6 +30,13 @@ export async function connectDB(): Promise<typeof mongoose> {
     cached.promise = mongoose.connect(uri, { bufferCommands: false });
   }
 
-  cached.conn = await cached.promise;
+  const { promise } = cached;
+  try {
+    cached.conn = await promise;
+  } catch (error) {
+    // The next request tries again; unless one already does.
+    if (cached.promise === promise) cached.promise = null;
+    throw error;
+  }
   return cached.conn;
 }
