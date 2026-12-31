@@ -13,6 +13,7 @@ import {
   Repeat,
   Settings,
   Tags,
+  Users,
   Wallet,
   Zap,
 } from "lucide-react";
@@ -25,6 +26,7 @@ export const NAV_ITEMS = [
   { href: "/recurring", label: "Định kỳ", icon: Repeat },
   { href: "/installments", label: "Trả góp", icon: CreditCard },
   { href: "/debts", label: "Ghi nợ", icon: HandCoins },
+  { href: "/groups", label: "Chi tiêu nhóm", icon: Users },
   { href: "/templates", label: "Mẫu ghi nhanh", icon: Zap },
   { href: "/reports", label: "Báo cáo", icon: ChartPie },
   { href: "/wallets", label: "Ví", icon: Wallet },

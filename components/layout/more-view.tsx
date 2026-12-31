@@ -13,12 +13,14 @@ import {
   Repeat,
   Settings,
   Tags,
+  Users,
   Wallet,
   Zap,
   type LucideIcon,
 } from "lucide-react";
 import { listSavingsAccountsAction } from "@/actions/savings";
 import { useDebts } from "@/components/debts/use-debts";
+import { useGroups } from "@/components/groups/use-groups";
 import { useInstallments } from "@/components/installments/use-installments";
 import { InstallCard } from "@/components/layout/install-card";
 import { PageHeader } from "@/components/layout/page-header";
@@ -35,6 +37,7 @@ export function MoreView() {
   const recurring = useRecurringOverview();
   const installments = useInstallments();
   const debts = useDebts();
+  const groups = useGroups();
   const templates = useTemplates();
   const savings = useQuery({
     queryKey: ["savings-accounts"],
@@ -84,6 +87,12 @@ export function MoreView() {
           icon={HandCoins}
           label="Ghi nợ"
           detail={dueDebtCount > 0 ? `${dueDebtCount} khoản đến hẹn` : undefined}
+        />
+        <MoreRow
+          href="/groups"
+          icon={Users}
+          label="Chi tiêu nhóm"
+          detail={groups.data?.length ? `${groups.data.length} nhóm` : undefined}
         />
         <MoreRow href="/reports" icon={ChartPie} label="Báo cáo" />
       </Card>

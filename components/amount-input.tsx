@@ -18,6 +18,11 @@ interface AmountInputProps {
   className?: string;
   inputClassName?: string;
   ariaLabel?: string;
+  /** For a visible <Label htmlFor>, instead of ariaLabel. */
+  id?: string;
+  /** A mistake found by the form, besides an expression that cannot be computed. */
+  invalid?: boolean;
+  describedBy?: string;
   ref?: React.Ref<HTMLInputElement>;
   onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
 }
@@ -30,6 +35,9 @@ export function AmountInput({
   className,
   inputClassName,
   ariaLabel,
+  id,
+  invalid,
+  describedBy,
   ref,
   onKeyDown,
 }: AmountInputProps) {
@@ -60,13 +68,15 @@ export function AmountInput({
     <div className={cn("relative", className)}>
       <Input
         ref={ref}
+        id={id}
+        aria-describedby={describedBy}
         inputMode="text"
         autoComplete="off"
         aria-label={ariaLabel}
         className={cn(isExpression && "pr-24", inputClassName)}
         value={shown}
         placeholder={placeholder}
-        aria-invalid={isExpression && result === null ? true : undefined}
+        aria-invalid={invalid || (isExpression && result === null) ? true : undefined}
         onFocus={() => {
           setText(invalidDraft ?? formatAmountText(value));
           setFocused(true);
