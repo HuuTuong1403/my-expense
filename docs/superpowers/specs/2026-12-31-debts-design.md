@@ -1,7 +1,7 @@
 # Ghi nợ
 
 - **Ngày:** 2026-12-31
-- **Trạng thái:** Chờ duyệt spec (giao diện đã chốt)
+- **Trạng thái:** Đã duyệt
 - **Giao diện:** [Figma, màn 17–24](https://www.figma.com/design/F1qZPLliGOB1YdFHujpKIY/My-Expense?node-id=243-1069)
 
 ## 1. Mục tiêu
