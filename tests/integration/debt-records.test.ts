@@ -223,4 +223,63 @@ describe("debt records", () => {
     expect({ debt: await stored(ref), rows: await rowsOf(ref) }).toEqual(before);
     expect(await balances()).toEqual([6_000_000, 5_000_000]);
   });
+
+  it("a stale paid amount stops an edit", async () => {
+    const ref = await open();
+    await pay(ref, 1_000_000);
+    const before = { debt: await stored(ref), rows: await rowsOf(ref) };
+    expect(await updateDebt(ref, 0, fields({ amount: 4_000_000, walletId: bankId }))).toBe(
+      "changed",
+    );
+    expect({ debt: await stored(ref), rows: await rowsOf(ref) }).toEqual(before);
+    expect(await balances()).toEqual([6_000_000, 5_000_000]);
+  });
+
+  it("editing the date moves the opening transaction", async () => {
+    const ref = await open();
+    expect(await updateDebt(ref, 0, fields({ date: "2026-09-15" }))).toBe("ok");
+    const rows = await rowsOf(ref);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].occurredAt).toEqual(new Date("2026-09-15T08:00:00+07:00"));
+    expect(await balances()).toEqual([5_000_000, 5_000_000]);
+  });
+
+  it("editing can add a wallet and take it away again", async () => {
+    const ref = await open({ walletId: null });
+    expect(await updateDebt(ref, 0, fields({ walletId: bankId }))).toBe("ok");
+    expect(await rowsOf(ref)).toHaveLength(1);
+    expect(await balances()).toEqual([10_000_000, 0]);
+    expect(await updateDebt(ref, 0, fields({ walletId: null }))).toBe("ok");
+    expect(await rowsOf(ref)).toHaveLength(0);
+    expect(await balances()).toEqual([10_000_000, 5_000_000]);
+  });
+
+  it("paying a borrowed debt takes money out, removing gives it back", async () => {
+    const ref = await open({ amount: 3_000_000 }, "borrow");
+    expect(await pay(ref, 1_000_000, 0, bankId)).toBe("ok");
+    expect(await balances()).toEqual([13_000_000, 4_000_000]);
+    const paymentId = String((await stored(ref)).payments[0]._id);
+    expect(await removePayment(ref, paymentId)).toBe("ok");
+    expect(await balances()).toEqual([13_000_000, 5_000_000]);
+    expect(await rowsOf(ref)).toHaveLength(1);
+  });
+
+  it("the 101st payment is refused", async () => {
+    const ref = await open();
+    await Debt.updateOne(
+      { _id: ref.id },
+      {
+        paidAmount: 100,
+        payments: Array.from({ length: 100 }, () => ({
+          amount: 1,
+          date: "2026-11-01",
+          walletId: null,
+        })),
+      },
+    );
+    expect(await pay(ref, 1_000, 100)).toBe("changed");
+    expect((await stored(ref)).payments).toHaveLength(100);
+    expect(await rowsOf(ref)).toHaveLength(1);
+    expect(await balances()).toEqual([5_000_000, 5_000_000]);
+  });
 });

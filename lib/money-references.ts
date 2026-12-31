@@ -9,6 +9,21 @@ interface MoneyReferences {
   categoryId: unknown;
 }
 
+/** A wallet of the user that can take new money: not archived, not savings. */
+export async function isUsableWallet(
+  userId: string,
+  walletId: unknown,
+  session: mongoose.ClientSession | null = null,
+): Promise<boolean> {
+  const wallet = await Wallet.exists({
+    _id: walletId,
+    userId,
+    isArchived: false,
+    type: { $ne: "savings" },
+  }).session(session);
+  return wallet !== null;
+}
+
 /** Which of the two cannot be used for a new income or expense, or null. */
 export async function findInvalidReference(
   userId: string,
@@ -16,13 +31,7 @@ export async function findInvalidReference(
   session: mongoose.ClientSession | null = null,
 ): Promise<"wallet" | "category" | null> {
   // One after the other: a session does not support parallel reads.
-  const wallet = await Wallet.exists({
-    _id: input.walletId,
-    userId,
-    isArchived: false,
-    type: { $ne: "savings" },
-  }).session(session);
-  if (!wallet) {
+  if (!(await isUsableWallet(userId, input.walletId, session))) {
     return "wallet";
   }
   const category = await Category.exists({
