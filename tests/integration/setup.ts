@@ -6,6 +6,8 @@ import { Budget } from "@/models/budget";
 import { Category } from "@/models/category";
 import { Debt } from "@/models/debt";
 import { DeletedTransaction } from "@/models/deleted-transaction";
+import { ExpenseGroup } from "@/models/expense-group";
+import { GroupExpense } from "@/models/group-expense";
 import { Installment, type IInstallment } from "@/models/installment";
 import type { InstallmentDoc } from "@/lib/installment-records";
 import type { RuleDoc } from "@/lib/recurring-runner";
@@ -22,7 +24,7 @@ export async function startDb(): Promise<void> {
   uri.pathname = `/test-${randomUUID()}`;
   process.env.MONGODB_URI = uri.toString();
   await connectDB();
-  for (const model of [Wallet, Category, Transaction, RecurringRule, DeletedTransaction, QuickTemplate, Budget, Installment, PushSubscription, ReminderLog, Debt]) {
+  for (const model of [Wallet, Category, Transaction, RecurringRule, DeletedTransaction, QuickTemplate, Budget, Installment, PushSubscription, ReminderLog, Debt, ExpenseGroup, GroupExpense]) {
     await model.createCollection();
     await model.syncIndexes();
   }
