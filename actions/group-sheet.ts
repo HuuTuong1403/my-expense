@@ -45,7 +45,7 @@ const FAILED = "Có lỗi xảy ra, hãy thử lại";
 
 const REFUSED = {
   denied: "Bạn không còn quyền sửa bảng này",
-  gone: "Dòng này vừa bị xoá",
+  gone: "Dòng này vừa bị xóa",
   full: "Tối đa 500 dòng mỗi nhóm",
   invalid: INVALID,
 };

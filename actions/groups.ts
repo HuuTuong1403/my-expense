@@ -11,6 +11,7 @@ import {
   setMode,
   updateGroup,
 } from "@/lib/group-members";
+import { GROUP_CHANGED } from "@/lib/group-form";
 import { announce } from "@/lib/group-realtime";
 import { fail, ok, requireUserId } from "@/lib/session";
 import {
@@ -28,7 +29,6 @@ import type { GroupSummary } from "@/types";
 
 const INVALID = "Dữ liệu không hợp lệ";
 const NOT_FOUND = "Không tìm thấy nhóm";
-const CHANGED = "Nhóm vừa được sửa ở máy khác, hãy kiểm tra lại";
 const MAX_GROUPS = 50;
 
 function revalidateGroups() {
@@ -96,7 +96,7 @@ export async function updateGroupAction(input: unknown) {
   const { id, settingsVersion, ...fields } = parsed.data;
   const result = await updateGroup(userId, id, settingsVersion, fields);
   if (result === "missing") return fail(NOT_FOUND);
-  if (result === "changed") return fail(CHANGED);
+  if (result === "changed") return fail(GROUP_CHANGED);
   if (result !== "ok") {
     return fail(
       "memberInUse" in result

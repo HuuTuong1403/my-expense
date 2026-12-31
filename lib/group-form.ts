@@ -3,6 +3,9 @@ import type { GroupRowClient } from "@/types";
 
 // Pure rules of the owner's group form. The server checks everything again.
 
+/** The server's refusal of a form filled from an older version of the group. */
+export const GROUP_CHANGED = "Nhóm vừa được sửa ở máy khác, hãy kiểm tra lại";
+
 export const MIN_MEMBERS = 2;
 export const MAX_MEMBERS = 20;
 
@@ -17,7 +20,7 @@ export interface DraftMember {
 
 export interface MemberList {
   members: DraftMember[];
-  /** Fields taken away, the latest last, so that adding brings them back. */
+  /** Fields taken off the end, the latest last, so that adding brings them back. */
   removed: DraftMember[];
 }
 
@@ -30,15 +33,24 @@ export function addMember(list: MemberList, key: string): MemberList {
   };
 }
 
-/** The first field is the owner's and stays. */
+/**
+ * Removes one chosen person, for good: adding must not bring them back, or a new
+ * name typed over theirs would take over their id and the device that holds it.
+ * The first field is the owner's and stays.
+ */
 export function removeMember(list: MemberList, index: number): MemberList {
+  if (index === 0 || !list.members[index] || list.members.length <= MIN_MEMBERS) return list;
+  return { ...list, members: list.members.filter((_, at) => at !== index) };
+}
+
+/** Lowers the count by one: the last field is set aside for the next add. */
+export function removeLastMember(list: MemberList): MemberList {
+  const index = list.members.length - 1;
+  const next = removeMember(list, index);
+  if (next === list) return list;
   const member = list.members[index];
-  if (index === 0 || !member || list.members.length <= MIN_MEMBERS) return list;
   const worthKeeping = member.id !== undefined || Boolean(member.name?.trim());
-  return {
-    members: list.members.filter((_, at) => at !== index),
-    removed: worthKeeping ? [...list.removed, member] : list.removed,
-  };
+  return worthKeeping ? { ...next, removed: [...list.removed, member] } : next;
 }
 
 export type NameError = "empty" | "duplicate" | null;

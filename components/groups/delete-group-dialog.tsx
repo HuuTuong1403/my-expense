@@ -11,7 +11,7 @@ interface DeleteGroupDialogProps {
   onDeleted: () => void;
 }
 
-/** "Xoá nhóm", asked first. */
+/** "Xóa nhóm", asked first. */
 export function DeleteGroupDialog({ group, open, onOpenChange, onDeleted }: DeleteGroupDialogProps) {
   const { run } = useAction();
 
@@ -19,12 +19,12 @@ export function DeleteGroupDialog({ group, open, onOpenChange, onDeleted }: Dele
     <ConfirmDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`Xoá nhóm ${group.name}?`}
-      description="Bảng chi và mọi dòng của nhóm bị xoá, link không còn dùng được. Không hoàn tác được."
-      confirmLabel="Xoá nhóm"
+      title={`Xóa nhóm ${group.name}?`}
+      description="Bảng chi và mọi dòng của nhóm bị xóa, link không còn dùng được. Không hoàn tác được."
+      confirmLabel="Xóa nhóm"
       destructive
       onConfirm={async () => {
-        if (await run(() => deleteGroupAction({ id: group.id }), "Đã xoá nhóm")) {
+        if (await run(() => deleteGroupAction({ id: group.id }), "Đã xóa nhóm")) {
           onDeleted();
         }
       }}

@@ -68,7 +68,7 @@ const done = { success: true };
 const invalid = failure("Dữ liệu không hợp lệ");
 const missing = failure("Không tìm thấy nhóm");
 const denied = failure("Bạn không còn quyền sửa bảng này");
-const gone = failure("Dòng này vừa bị xoá");
+const gone = failure("Dòng này vừa bị xóa");
 
 /** The device cookies of the visitors in these tests. */
 const DEVICE_B = "b".repeat(43);

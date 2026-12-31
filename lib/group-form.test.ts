@@ -3,6 +3,7 @@ import {
   addMember,
   memberNameErrors,
   memberRows,
+  removeLastMember,
   removeMember,
   type MemberList,
 } from "@/lib/group-form";
@@ -13,29 +14,55 @@ const list = (...names: string[]): MemberList => ({
 });
 const names = ({ members }: MemberList) => members.map((member) => member.name);
 
-describe("addMember and removeMember", () => {
+describe("addMember, removeLastMember and removeMember", () => {
+  const saved = (...people: string[]): MemberList => ({
+    members: people.map((name) => ({ key: name, id: name, name })),
+    removed: [],
+  });
+
   it("adds an empty field at the end", () => {
     expect(names(addMember(list("An", "Bình"), "new"))).toEqual(["An", "Bình", ""]);
   });
 
   it("brings typed names back when the count goes down and up again", () => {
     let state = list("An", "Bình", "Hà", "Dũng");
-    state = removeMember(removeMember(state, 3), 2);
+    state = removeLastMember(removeLastMember(state));
     expect(names(state)).toEqual(["An", "Bình"]);
     state = addMember(addMember(addMember(state, "x"), "y"), "z");
     expect(names(state)).toEqual(["An", "Bình", "Hà", "Dũng", ""]);
   });
 
-  it("keeps the id of a removed person", () => {
-    const state: MemberList = {
-      members: [{ key: "a", name: "An" }, { key: "b", name: "Bình" }, { key: "c", id: "c", name: "" }],
-      removed: [],
-    };
-    expect(addMember(removeMember(state, 2), "x").members[2]).toEqual({ key: "c", id: "c", name: "" });
+  it("brings the id back with a person taken off the end", () => {
+    const state = addMember(removeLastMember(saved("An", "Bình", "Dũng")), "new");
+    expect(state.members[2]).toEqual({ key: "Dũng", id: "Dũng", name: "Dũng" });
+  });
+
+  it("never brings back a person removed by name, so nobody inherits their id", () => {
+    const state = addMember(removeMember(saved("An", "Bình", "Dũng"), 2), "new");
+    expect(state.members[2]).toEqual({ key: "new", name: "" });
+    expect(state.removed).toEqual([]);
+  });
+
+  it("gives an empty field after a removal by name in a full group", () => {
+    const people = Array.from({ length: 20 }, (_, index) => `N${index}`);
+    const state = addMember(removeMember(saved(...people), 5), "new");
+    expect(state.members).toHaveLength(20);
+    expect(state.members[19]).toEqual({ key: "new", name: "" });
+    expect(state.members.some((member) => member.id === "N5")).toBe(false);
+  });
+
+  it("brings back only the people taken off the end when both ways are mixed", () => {
+    let state = removeLastMember(saved("An", "Bình", "Hà", "Dũng", "Em"));
+    state = removeMember(state, 2);
+    state = removeLastMember(state);
+    expect(names(state)).toEqual(["An", "Bình"]);
+    state = addMember(addMember(addMember(state, "x"), "y"), "z");
+    expect(names(state)).toEqual(["An", "Bình", "Dũng", "Em", ""]);
+    expect(state.members.map((member) => member.id)).toEqual(["An", "Bình", "Dũng", "Em", undefined]);
   });
 
   it("forgets an empty new field", () => {
-    const state = removeMember(list("An", "Bình", "  "), 2);
+    const state = removeLastMember(list("An", "Bình", "  "));
     expect(state.removed).toEqual([]);
   });
 
@@ -44,6 +71,7 @@ describe("addMember and removeMember", () => {
     expect(removeMember(three, 0)).toBe(three);
     const two = list("An", "Bình");
     expect(removeMember(two, 1)).toBe(two);
+    expect(removeLastMember(two)).toBe(two);
   });
 
   it("stops at 20", () => {

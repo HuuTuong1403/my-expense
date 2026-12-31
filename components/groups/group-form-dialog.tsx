@@ -17,11 +17,13 @@ import { useAction } from "@/components/use-action";
 import { cleanPerson } from "@/lib/debt";
 import { formatVnd } from "@/lib/format";
 import {
+  GROUP_CHANGED,
   MAX_MEMBERS,
   MIN_MEMBERS,
   addMember,
   memberNameErrors,
   memberRows,
+  removeLastMember,
   removeMember,
   type MemberList,
   type NameError,
@@ -90,6 +92,8 @@ function GroupForm({ sheet, onSaved, onClose }: GroupFormProps & { onClose: () =
   const [fundEnabled, setFundEnabled] = useState(sheet?.fundEnabled ?? false);
   const [fund, setFund] = useState<number | "">(sheet?.fundPerPerson || "");
   const [submitted, setSubmitted] = useState(false);
+  // Saving over a newer version is refused for good: the form must be reopened.
+  const [stale, setStale] = useState(false);
 
   const accountName = cleanPerson(session.data?.user?.name ?? "").slice(0, 30);
   const names = list.members.map((member) => member.name ?? accountName);
@@ -144,7 +148,11 @@ function GroupForm({ sheet, onSaved, onClose }: GroupFormProps & { onClose: () =
     let savedId = sheet?.id;
     const saved = await run(
       async () => {
-        if (sheet) return updateGroupAction({ ...fields, id: sheet.id, settingsVersion });
+        if (sheet) {
+          const result = await updateGroupAction({ ...fields, id: sheet.id, settingsVersion });
+          if (!result.success && result.error === GROUP_CHANGED) setStale(true);
+          return result;
+        }
         const result = await createGroupAction(fields);
         if (result.success) savedId = result.data?.id;
         return result;
@@ -188,7 +196,7 @@ function GroupForm({ sheet, onSaved, onClose }: GroupFormProps & { onClose: () =
           size="icon"
           aria-label="Bớt người"
           disabled={count <= MIN_MEMBERS || lastLocked}
-          onClick={() => setList((current) => removeMember(current, current.members.length - 1))}
+          onClick={() => setList(removeLastMember)}
         >
           <Minus />
         </Button>
@@ -315,6 +323,12 @@ function GroupForm({ sheet, onSaved, onClose }: GroupFormProps & { onClose: () =
           </>
         ) : null}
       </div>
+
+      {stale ? (
+        <p role="alert" className="text-sm text-destructive">
+          Nhóm vừa được sửa ở máy khác. Hãy đóng và mở lại để xem bản mới rồi sửa tiếp.
+        </p>
+      ) : null}
 
       <Button type="submit" className="mt-1 w-full" disabled={pending}>
         {pending ? "Đang lưu..." : sheet ? "Lưu" : "Tạo nhóm và lấy link"}
