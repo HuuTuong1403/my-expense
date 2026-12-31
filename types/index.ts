@@ -285,3 +285,23 @@ export interface DebtOverview {
   today: string;
   items: DebtClient[];
 }
+
+export type GroupMode = "read" | "edit";
+
+export interface GroupMemberClient {
+  id: string;
+  name: string;
+  joinedAt: string | null;
+  claimed: boolean;
+}
+
+export interface GroupRowClient {
+  id: string;
+  date: string;
+  /** Member id, "fund", or null when not chosen. */
+  payer: string | null;
+  what: string;
+  amount: number;
+  /** Only the cells typed by hand, by member id. */
+  shares: Record<string, number>;
+}
