@@ -21,7 +21,8 @@ export interface SheetCellProps {
   tabStop: boolean;
   /** The row is left out of the totals. */
   wrong: boolean;
-  unsaved: boolean;
+  /** Said in the cell: the value is not on the server. */
+  saving?: "slow" | "failed";
   /** Position, in the members, of whoever else is in this cell. */
   other?: number;
   /** Replaces the value while this cell is typed in. */
@@ -40,7 +41,7 @@ function cellValue({ row, column, parts, members, today }: SheetCellProps): stri
 }
 
 export function SheetCell(props: SheetCellProps) {
-  const { row, index, column, parts, members, wide, editable, tabStop, wrong, unsaved } = props;
+  const { row, index, column, parts, members, wide, editable, tabStop, wrong, saving } = props;
   const { other, editor } = props;
   const value = cellValue(props);
   const money = isMoneyColumn(column);
@@ -48,6 +49,7 @@ export function SheetCell(props: SheetCellProps) {
   const typed = memberId !== null && Object.hasOwn(row.shares, memberId);
   const excluded = memberId !== null && value !== "" && parts[memberId] === 0;
   const left = frozenOffset(column, wide);
+  const savingText = saving === "failed" ? "Chưa lưu" : saving === "slow" ? "Đang lưu…" : null;
 
   const content = (
     <>
@@ -61,10 +63,13 @@ export function SheetCell(props: SheetCellProps) {
       >
         {typed ? <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" /> : null}
         <span
-          className={
-            // One line when "Chưa lưu" needs the room of the second.
-            column === "what" && !unsaved ? "line-clamp-2 leading-4 break-words" : "truncate"
-          }
+          className={cn(
+            // One line when something else needs the room of the second.
+            column === "what" && !savingText && other === undefined
+              ? "line-clamp-2 leading-4 break-words"
+              : "truncate",
+            savingText && other !== undefined && "leading-4",
+          )}
         >
           {value || (column === "payer" ? <span className="text-muted-foreground">Chọn</span> : "")}
         </span>
@@ -77,9 +82,10 @@ export function SheetCell(props: SheetCellProps) {
   const box = cn(
     "flex size-full items-center gap-1 px-2.5",
     money && "justify-end",
-    unsaved && "pb-3",
+    // Above the note at the bottom, and still under the name at the top.
+    savingText && (other === undefined ? "pb-3" : "pb-1"),
   );
-  const spoken = [value || "trống", typed && "nhập tay", unsaved && "chưa lưu"]
+  const spoken = [value || "trống", typed && "nhập tay", savingText?.toLowerCase()]
     .filter(Boolean)
     .join(", ");
 
@@ -113,15 +119,16 @@ export function SheetCell(props: SheetCellProps) {
             {typed ? <span className="sr-only">, nhập tay</span> : null}
           </div>
         ))}
-      {unsaved ? (
+      {savingText ? (
         <span
           aria-hidden
           className={cn(
-            "pointer-events-none absolute bottom-0.5 text-[0.6875rem] leading-3.5 font-medium text-warning",
+            "pointer-events-none absolute bottom-0.5 text-[0.6875rem] leading-3.5 font-medium",
+            saving === "failed" ? "text-warning" : "text-muted-foreground",
             money ? "right-2.5" : "left-2.5",
           )}
         >
-          Chưa lưu
+          {savingText}
         </span>
       ) : null}
       {other !== undefined ? <OtherPerson member={members[other]} index={other} /> : null}

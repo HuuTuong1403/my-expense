@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ROW_GONE } from "@/lib/group-form";
 import { cellKey } from "@/lib/sheet-overlay";
-import { SheetWriter, type SendResult } from "@/lib/sheet-writer";
+import type { SendResult } from "@/lib/sheet-sender";
+import { SheetWriter } from "@/lib/sheet-writer";
 import type { GroupRowClient } from "@/types";
 
 const row = (id: string, extra: Partial<GroupRowClient> = {}): GroupRowClient => ({
@@ -24,6 +26,7 @@ function setup() {
   const waiting: ((result: SendResult) => void)[] = [];
   const messages: string[] = [];
   let idle = 0;
+  let stuck = 0;
   const send = (name: string) =>
     new Promise<SendResult>((resolve) => {
       calls.push(name);
@@ -36,6 +39,7 @@ function setup() {
     deleteRow: (rowId) => send(`delete ${rowId}`),
     onRefused: (message) => messages.push(message),
     onIdle: () => (idle += 1),
+    onStuck: () => (stuck += 1),
   });
   const flush = async () => {
     for (let i = 0; i < 10; i++) await Promise.resolve();
@@ -45,7 +49,7 @@ function setup() {
     await flush();
   };
   const state = (key: string) => writer.getOverlay().cells.get(key)?.status.state;
-  return { writer, calls, messages, answer, flush, state, idle: () => idle };
+  return { writer, calls, messages, answer, flush, state, idle: () => idle, stuck: () => stuck, waiting };
 }
 const ok = (version: number): SendResult => ({ ok: true, version });
 
@@ -240,9 +244,167 @@ describe("SheetWriter", () => {
       deleteRow: () => Promise.reject(new Error("offline")),
       onRefused: () => {},
       onIdle: () => {},
+      onStuck: () => {},
     });
     writer.saveCell("1", amount(1));
     for (let i = 0; i < 10; i++) await Promise.resolve();
     expect(writer.getOverlay().cells.get(KEY)?.status.state).toBe("failed");
+  });
+
+  it("says so when a row with unsaved text was deleted elsewhere", async () => {
+    const { writer, answer, flush, messages } = setup();
+    writer.saveCell("1", amount(1));
+    writer.saveCell("1", what("x"));
+    await flush();
+    await answer(lost);
+    await answer(lost);
+    writer.prune(5, ["2"]);
+    expect(messages).toEqual([ROW_GONE]);
+    expect(writer.getOverlay().cells.size).toBe(0);
+    writer.prune(6, ["2"]);
+    expect(messages).toHaveLength(1);
+  });
+
+  it("says it once when the answer comes after the news", async () => {
+    const { writer, answer, flush, messages, calls } = setup();
+    writer.saveCell("1", amount(1));
+    writer.saveCell("1", what("x"));
+    await flush();
+    writer.prune(5, []);
+    await answer(refused("gone"));
+    expect(messages).toEqual([ROW_GONE]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("stays quiet about a row deleted here", async () => {
+    const { writer, answer, flush, messages } = setup();
+    writer.saveCell("1", amount(1));
+    await flush();
+    await answer(lost);
+    void writer.deleteRow("1");
+    writer.prune(5, []);
+    await flush();
+    await answer(ok(6));
+    writer.prune(6, []);
+    expect(messages).toEqual([]);
+  });
+});
+
+describe("a request that hangs", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+  const status = (writer: SheetWriter, key = KEY) => writer.getOverlay().cells.get(key)?.status;
+  const WHAT = cellKey("1", "what");
+
+  it("is marked slow, then failed, and lets the next one go", async () => {
+    const { writer, calls, stuck } = setup();
+    writer.saveCell("1", amount(1));
+    writer.saveCell("1", what("x"));
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(status(writer)).toEqual({ state: "saving" });
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(status(writer)).toEqual({ state: "saving", slow: true });
+    // Not even sent, but waiting just as long.
+    expect(status(writer, WHAT)).toEqual({ state: "saving", slow: true });
+    expect(calls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect(status(writer)).toEqual({ state: "failed" });
+    expect(status(writer, WHAT)).toEqual({ state: "failed" });
+    expect(stuck()).toBe(1);
+    expect(calls).toEqual(["1 amount 1", "1 what x"]);
+  });
+
+  it("settles when the answer comes after all, and asks for fresh data", async () => {
+    const { writer, answer, idle } = setup();
+    writer.saveCell("1", amount(1));
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(status(writer)).toEqual({ state: "failed" });
+    const before = idle();
+    await answer(ok(4));
+    expect(status(writer)).toEqual({ state: "saved", version: 4 });
+    expect(idle()).toBe(before + 1);
+  });
+
+  it("does not touch newer text when it answers late", async () => {
+    const { writer, answer, waiting, flush } = setup();
+    writer.saveCell("1", amount(1));
+    await vi.advanceTimersByTimeAsync(16_000);
+    writer.saveCell("1", amount(2));
+    await flush();
+    await answer(refused("gone"));
+    expect(writer.getOverlay().cells.get(KEY)).toMatchObject({
+      change: amount(2),
+      status: { state: "saving" },
+    });
+    expect(waiting).toHaveLength(1);
+  });
+
+  it("writes the newer text again when the old request reached the server after it", async () => {
+    const { writer, calls, waiting, flush } = setup();
+    writer.saveCell("1", amount(1));
+    await vi.advanceTimersByTimeAsync(16_000);
+    writer.saveCell("1", amount(2));
+    await flush();
+    waiting[1](ok(5));
+    await flush();
+    writer.prune(5, ["1"]);
+    waiting[0](ok(6));
+    await flush();
+    expect(calls).toEqual(["1 amount 1", "1 amount 2", "1 amount 2"]);
+    expect(writer.getOverlay().cells.get(KEY)?.change).toEqual(amount(2));
+    waiting[2](ok(7));
+    await flush();
+    expect(status(writer)).toEqual({ state: "saved", version: 7 });
+    expect(calls).toHaveLength(3);
+  });
+
+  it("leaves it at that when the old request reached the server first", async () => {
+    const { writer, calls, waiting, flush } = setup();
+    writer.saveCell("1", amount(1));
+    await vi.advanceTimersByTimeAsync(16_000);
+    writer.saveCell("1", amount(2));
+    await flush();
+    waiting[1](ok(6));
+    await flush();
+    waiting[0](ok(5));
+    await flush();
+    expect(calls).toHaveLength(2);
+    expect(status(writer)).toEqual({ state: "saved", version: 6 });
+  });
+
+  it("sends the cells of a new row once its creation is confirmed late", async () => {
+    const { writer, calls, waiting, flush } = setup();
+    void writer.addRow(row("1"));
+    writer.saveCell("1", amount(1));
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(calls).toEqual(["add 1"]);
+    expect(status(writer)).toEqual({ state: "failed" });
+    waiting[0](ok(2));
+    await flush();
+    expect(writer.getOverlay().rows.get("1")?.status).toEqual({ state: "saved", version: 2 });
+    expect(calls).toEqual(["add 1", "1 amount 1"]);
+  });
+
+  it("deletes a row again that was created after it was deleted here", async () => {
+    const { writer, calls, waiting, flush, messages } = setup();
+    void writer.addRow(row("1"));
+    await vi.advanceTimersByTimeAsync(16_000);
+    const deleted = writer.deleteRow("1");
+    await flush();
+    waiting[1](refused("gone"));
+    expect(await deleted).toBe(true);
+    waiting[0](ok(3));
+    await flush();
+    expect(calls).toEqual(["add 1", "delete 1", "delete 1"]);
+    expect(messages).toEqual([]);
+  });
+
+  it("brings the row back when deleting it hangs", async () => {
+    const { writer, messages } = setup();
+    const deleted = writer.deleteRow("1");
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(await deleted).toBe(false);
+    expect(writer.getOverlay().rows.size).toBe(0);
+    expect(messages).toHaveLength(1);
   });
 });

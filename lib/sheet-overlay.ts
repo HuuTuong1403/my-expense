@@ -7,7 +7,8 @@ import type { GroupRowClient, GroupView } from "@/types";
 
 /** "saved" stays until a view with at least that version arrives, so nothing flickers back. */
 export type EntryStatus =
-  | { state: "saving" }
+  /** `slow`: for so long that it has to be said. */
+  | { state: "saving"; slow?: true }
   | { state: "failed" }
   | { state: "saved"; version: number };
 
@@ -98,7 +99,23 @@ export function applyOverlay(
   return added ? list.sort((a, b) => (a.id < b.id ? -1 : 1)) : list;
 }
 
-/** Forgets what the arrived data includes, and failed cells of rows that are gone. */
+/** Rows with text that is not saved, which are no longer in the arrived data: deleted elsewhere. */
+export function lostRows(overlay: Overlay, version: number, rowIds: string[]): string[] {
+  const existing = new Set(rowIds);
+  const lost = [...overlay.cells.values()].filter(
+    ({ rowId, status }) =>
+      status.state !== "saved" && !existing.has(rowId) && !hasOwnEntry(overlay, rowId, version),
+  );
+  return [...new Set(lost.map((entry) => entry.rowId))];
+}
+
+/** Created or deleted here, which the arrived data does not know yet. */
+function hasOwnEntry(overlay: Overlay, rowId: string, version: number): boolean {
+  const entry = overlay.rows.get(rowId);
+  return entry !== undefined && !isIncluded(entry.status, version);
+}
+
+/** Forgets what the arrived data includes, and the cells of rows that are gone. */
 export function pruneOverlay(overlay: Overlay, version: number, rowIds: string[]): Overlay {
   const existing = new Set(rowIds);
   const rows = new Map(
@@ -107,8 +124,7 @@ export function pruneOverlay(overlay: Overlay, version: number, rowIds: string[]
   const cells = new Map(
     [...overlay.cells].filter(
       ([, { rowId, status }]) =>
-        !isIncluded(status, version) &&
-        (status.state === "saving" || existing.has(rowId) || rows.has(rowId)),
+        !isIncluded(status, version) && (existing.has(rowId) || rows.has(rowId)),
     ),
   );
   return rows.size === overlay.rows.size && cells.size === overlay.cells.size

@@ -22,6 +22,8 @@ export interface SheetRowProps {
   tabStop?: SheetColumn;
   /** Columns that could not be sent; "row" when the row itself could not. */
   unsaved?: readonly string[];
+  /** Columns that are taking long. */
+  slow?: readonly string[];
   /** Positions of the other people in this row, by column. */
   others?: ReadonlyMap<SheetColumn, number>;
   editingColumn?: SheetColumn;
@@ -41,6 +43,7 @@ export const SheetRow = memo(function SheetRow({
   editable,
   tabStop,
   unsaved,
+  slow,
   others,
   editingColumn,
   editor,
@@ -87,7 +90,9 @@ export const SheetRow = memo(function SheetRow({
             editable={editable}
             tabStop={tabStop === column}
             wrong={problem !== null}
-            unsaved={unsaved?.includes(column) ?? false}
+            saving={
+              unsaved?.includes(column) ? "failed" : slow?.includes(column) ? "slow" : undefined
+            }
             other={others?.get(column)}
             editor={editingColumn === column ? editor : undefined}
           />

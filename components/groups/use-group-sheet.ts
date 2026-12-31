@@ -11,12 +11,14 @@ import {
 } from "@/actions/group-sheet";
 import { GROUPS_QUERY_KEY, GROUP_SHEET_QUERY_KEY } from "@/components/groups/use-groups";
 import { undoToast } from "@/components/undo-toast";
+import { useLeaveWarning } from "@/hooks/use-leave-warning";
 import type { GroupRef } from "@/lib/group-access";
 import { ROW_GONE, TRY_AGAIN } from "@/lib/group-form";
 import type { CellChange } from "@/lib/group-rows";
 import { newObjectId } from "@/lib/object-id";
 import { applyOverlay, newerView, type Overlay } from "@/lib/sheet-overlay";
-import { SheetWriter, type SendResult } from "@/lib/sheet-writer";
+import type { SendResult } from "@/lib/sheet-sender";
+import { SheetWriter } from "@/lib/sheet-writer";
 import type { GroupSheet, GroupView } from "@/types";
 
 const POLL_MS = 10_000;
@@ -43,6 +45,16 @@ function sheetQueryKey(ref: GroupRef) {
   return [...GROUP_SHEET_QUERY_KEY, "groupId" in ref ? ref.groupId : ref.token];
 }
 
+/**
+ * Next sends server actions one after another, so one without an answer holds up
+ * all later ones, retries and refetches included. A history update makes it go on
+ * with the next. That is how Next works today, not something it promises: should
+ * it change, later saves wait for the old request again and stay marked.
+ */
+function skipHungAction() {
+  window.history.replaceState(null, "", window.location.href);
+}
+
 /** What may be done with one sheet, shared by everything on the page that shows it. */
 function createSession(queryClient: QueryClient, ref: GroupRef) {
   const queryKey = sheetQueryKey(ref);
@@ -51,6 +63,7 @@ function createSession(queryClient: QueryClient, ref: GroupRef) {
     saveCell: async (rowId, change) => toResult(await setCellAction({ ref, rowId, change })),
     deleteRow: async (rowId) => toResult(await deleteRowAction({ ref, rowId })),
     onRefused: report,
+    onStuck: skipHungAction,
     onIdle: () => {
       void queryClient.invalidateQueries({ queryKey });
       // The list shows the number of rows and their sum.
@@ -121,32 +134,29 @@ function useSession(ref: GroupRef): Session {
   return session;
 }
 
+/** Keys of the cells, and ids of the rows, that could not be sent or are taking long. */
+function waitingKeys(overlay: Overlay) {
+  const unsaved = new Set<string>();
+  const slow = new Set<string>();
+  for (const [key, { status }] of [...overlay.cells, ...overlay.rows]) {
+    if (status.state === "failed") unsaved.add(key);
+    else if (status.state === "saving" && status.slow) slow.add(key);
+  }
+  return { unsaved: unsaved as ReadonlySet<string>, slow: slow as ReadonlySet<string> };
+}
+
 /** The writing half of `useGroupSheet`, for components that are handed the sheet. */
 export function useSheetWrites(ref: GroupRef) {
   const { writer, addRow, saveCell, deleteRow, retry } = useSession(ref);
   const overlay = useSyncExternalStore(writer.subscribe, writer.getOverlay, writer.getOverlay);
-  /** Keys of the cells that could not be sent, and ids of the rows. */
-  const unsaved = useMemo<ReadonlySet<string>>(
-    () =>
-      new Set(
-        [...overlay.cells, ...overlay.rows]
-          .filter(([, entry]) => entry.status.state === "failed")
-          .map(([key]) => key),
-      ),
-    [overlay],
-  );
+  const { unsaved, slow } = useMemo(() => waitingKeys(overlay), [overlay]);
 
   const waiting = [...overlay.cells.values(), ...overlay.rows.values()].some(
     (entry) => entry.status.state !== "saved",
   );
-  useEffect(() => {
-    if (!waiting) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [waiting]);
+  useLeaveWarning(waiting);
 
-  return { writer, overlay, addRow, saveCell, deleteRow, unsaved, retry };
+  return { writer, overlay, addRow, saveCell, deleteRow, unsaved, slow, retry };
 }
 
 /**

@@ -26,6 +26,7 @@ interface SheetTableProps {
   wide: boolean;
   editable: boolean;
   unsaved: ReadonlySet<string>;
+  slow: ReadonlySet<string>;
   others: { memberId: string; at: CellAt | null }[];
   /** The cell being typed in, and its field. */
   editingAt?: CellAt;
@@ -40,6 +41,16 @@ interface SheetTableProps {
   onRetry: (rowId: string) => void;
 }
 
+/** The columns of each row; "row" stands for the row itself. */
+function columnsByRow(keys: ReadonlySet<string>) {
+  const byRow = new Map<string, string[]>();
+  for (const key of keys) {
+    const rowId = rowOfKey(key);
+    byRow.set(rowId, [...(byRow.get(rowId) ?? []), key.slice(rowId.length + 1) || "row"]);
+  }
+  return byRow;
+}
+
 export function SheetTable({
   sheet,
   columns,
@@ -49,6 +60,7 @@ export function SheetTable({
   wide,
   editable,
   unsaved,
+  slow,
   others,
   editingAt,
   editor,
@@ -68,14 +80,8 @@ export function SheetTable({
     columns.reduce((sum, column) => sum + width(column), 0) +
     (hasActions ? ACTIONS_WIDTH : 0);
 
-  const unsavedByRow = useMemo(() => {
-    const byRow = new Map<string, string[]>();
-    for (const key of unsaved) {
-      const rowId = rowOfKey(key);
-      byRow.set(rowId, [...(byRow.get(rowId) ?? []), key.slice(rowId.length + 1) || "row"]);
-    }
-    return byRow;
-  }, [unsaved]);
+  const unsavedByRow = useMemo(() => columnsByRow(unsaved), [unsaved]);
+  const slowByRow = useMemo(() => columnsByRow(slow), [slow]);
 
   const othersByRow = useMemo(() => {
     const byRow = new Map<string, Map<SheetColumn, number>>();
@@ -190,6 +196,7 @@ export function SheetTable({
                 editable={editable}
                 tabStop={stop ? (editingColumn ?? columns[0]) : undefined}
                 unsaved={unsavedByRow.get(row.id)}
+                slow={slowByRow.get(row.id)}
                 others={othersByRow.get(row.id)}
                 editingColumn={editingColumn}
                 editor={editingColumn ? editor : undefined}

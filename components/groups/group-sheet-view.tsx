@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { SaveStatus } from "@/components/groups/save-status";
 import { SettlementList } from "@/components/groups/settlement-list";
 import { DateEditor, PayerEditor, TextEditor } from "@/components/groups/sheet-cell-editor";
 import { SheetKeypad } from "@/components/groups/sheet-keypad";
@@ -40,7 +41,7 @@ interface GroupSheetViewProps {
 /** The sheet of a group: the table people type into, its totals and who pays whom. */
 export function GroupSheetView({ sheet, groupRef, others, onActiveCell }: GroupSheetViewProps) {
   const wide = useWideScreen();
-  const { addRow, saveCell, deleteRow, unsaved, retry } = useSheetWrites(groupRef);
+  const { addRow, saveCell, deleteRow, unsaved, slow, retry } = useSheetWrites(groupRef);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   // The row stays while the dialog is closing.
@@ -174,6 +175,7 @@ export function GroupSheetView({ sheet, groupRef, others, onActiveCell }: GroupS
         wide={wide}
         editable={editable}
         unsaved={unsaved}
+        slow={slow}
         others={others}
         editingAt={editing?.at}
         editor={editor}
@@ -188,13 +190,16 @@ export function GroupSheetView({ sheet, groupRef, others, onActiveCell }: GroupS
         }}
         onRetry={retry}
       />
-      <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs leading-4 font-medium text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <span aria-hidden className="size-1.5 rounded-full bg-warning" />
-          Số nhập tay
-        </span>
-        <span>Cần bù thêm: số âm là được nhận lại</span>
-      </p>
+      <div>
+        <SaveStatus unsaved={unsaved} slow={slow} />
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs leading-4 font-medium text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden className="size-1.5 rounded-full bg-warning" />
+            Số nhập tay
+          </span>
+          <span>Cần bù thêm: số âm là được nhận lại</span>
+        </p>
+      </div>
     </>
   );
   const settlement = (
@@ -219,7 +224,10 @@ export function GroupSheetView({ sheet, groupRef, others, onActiveCell }: GroupS
           <TabsContent value="sheet" className="grid grid-cols-1 gap-3">
             {table}
           </TabsContent>
-          <TabsContent value="settlement">{settlement}</TabsContent>
+          <TabsContent value="settlement">
+            <SaveStatus unsaved={unsaved} slow={slow} />
+            {settlement}
+          </TabsContent>
         </Tabs>
       )}
       {panel}

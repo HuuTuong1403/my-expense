@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
+import { useLeaveWarning } from "@/hooks/use-leave-warning";
 import { ROW_GONE } from "@/lib/group-form";
 import type { CellChange } from "@/lib/group-rows";
 import { cellChange, cellText, isSameValue } from "@/lib/sheet-cells";
@@ -81,6 +82,14 @@ export function useSheetEditing(options: SheetEditingOptions) {
       retry(key);
     }
   }
+
+  // Going back or to another page takes the field away without a blur event.
+  const commitLatest = useRef(commit);
+  useLayoutEffect(() => {
+    commitLatest.current = commit;
+  });
+  useEffect(() => () => commitLatest.current(), []);
+  useLeaveWarning(editing !== null && editing.draft !== editing.start);
 
   function start(at: CellAt, pressed: boolean) {
     const target = rows.find((item) => item.id === at.rowId);

@@ -4,6 +4,7 @@ import {
   applyChange,
   applyOverlay,
   cellKey,
+  lostRows,
   newerView,
   pruneOverlay,
   type CellEntry,
@@ -93,14 +94,31 @@ describe("pruneOverlay", () => {
     expect(pruneOverlay(overlay, 6, ["1"]).cells.size).toBe(0);
   });
 
-  it("forgets failed cells of a row someone deleted, but not those of a new row", () => {
-    const cells = cell("2", 7, failed);
-    expect(pruneOverlay({ rows: new Map(), cells }, 5, ["1"]).cells.size).toBe(0);
-    const rows = rowsOf("2", { seq: 1, kind: "add", row: row("2"), status: failed });
-    expect(pruneOverlay({ rows, cells }, 5, ["1"]).cells.size).toBe(1);
-    // Being sent: its answer decides.
-    const sent = { rows: new Map(), cells: cell("2", 7, saving) };
-    expect(pruneOverlay(sent, 5, ["1"])).toBe(sent);
+  it("forgets cells of a row someone deleted, but not those of a new row", () => {
+    for (const status of [failed, saving]) {
+      const cells = cell("2", 7, status);
+      expect(pruneOverlay({ rows: new Map(), cells }, 5, ["1"]).cells.size).toBe(0);
+      const rows = rowsOf("2", { seq: 1, kind: "add", row: row("2"), status: failed });
+      expect(pruneOverlay({ rows, cells }, 5, ["1"]).cells.size).toBe(1);
+    }
+  });
+});
+
+describe("lostRows", () => {
+  it("names each row once whose typed cells have nowhere to go", () => {
+    const cells = new Map([...cell("2", 7, failed), ...cell("3", 7, saving), ...cell("4", 7, saved(5))]);
+    cells.set(cellKey("2", "what"), {
+      seq: 2,
+      rowId: "2",
+      change: { field: "what", value: "x" },
+      status: failed,
+    });
+    expect(lostRows({ rows: new Map(), cells }, 5, ["1"])).toEqual(["2", "3"]);
+    // Deleted here, or not created yet.
+    const own = rowsOf("2", { seq: 3, kind: "delete", status: saving });
+    expect(lostRows({ rows: own, cells: cell("2", 7, failed) }, 5, ["1"])).toEqual([]);
+    const fresh = rowsOf("2", { seq: 3, kind: "add", row: row("2"), status: failed });
+    expect(lostRows({ rows: fresh, cells: cell("2", 7, failed) }, 5, ["1"])).toEqual([]);
   });
 });
 
