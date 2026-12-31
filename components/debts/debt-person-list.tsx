@@ -1,11 +1,21 @@
 "use client";
 
-import { overdueText, shortDate, type DebtTab } from "@/components/debts/use-debts";
+import { useSyncExternalStore } from "react";
+import type { DebtTab } from "@/components/debts/use-debts";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { dueState, type PersonGroup } from "@/lib/debt";
+import { dueState, overdueText, shortDate, type PersonGroup } from "@/lib/debt";
 import { formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
+// Same width as the lg: classes that put the person beside the list.
+const WIDE_SCREEN = "(min-width: 64rem)";
+
+function subscribeWidth(onChange: () => void) {
+  const media = window.matchMedia(WIDE_SCREEN);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
 
 interface DebtPersonListProps {
   tab: DebtTab;
@@ -32,6 +42,13 @@ export function DebtPersonList({
   shownKey,
   onOpen,
 }: DebtPersonListProps) {
+  const wide = useSyncExternalStore(
+    subscribeWidth,
+    () => window.matchMedia(WIDE_SCREEN).matches,
+    () => false,
+  );
+  const currentKey = wide ? shownKey : openedKey;
+
   if (groups.length === 0) {
     return (
       <Card>
@@ -46,7 +63,7 @@ export function DebtPersonList({
           <button
             key={group.key}
             type="button"
-            aria-current={group.key === openedKey ? "true" : undefined}
+            aria-current={group.key === currentKey ? "true" : undefined}
             onClick={() => onOpen(group.key)}
             className={cn(
               "flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
@@ -55,7 +72,10 @@ export function DebtPersonList({
           >
             <span
               aria-hidden
-              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[0.9375rem] font-semibold text-primary-soft-foreground"
+              className={cn(
+                "flex size-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[0.9375rem] font-semibold text-primary-soft-foreground",
+                group.key === shownKey && "lg:bg-card",
+              )}
             >
               {Array.from(group.person)[0]?.toLocaleUpperCase("vi")}
             </span>

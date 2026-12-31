@@ -14,7 +14,7 @@ import { matchesServerKey, pushState, type PushState } from "@/lib/push-state";
 import { withTimeLimit } from "@/lib/time-limit";
 
 export const PUSH_DESCRIPTION =
-  "Nhắc lúc khoảng 8h sáng khi có khoản trả góp hoặc định kỳ cần xác nhận. Chỉ áp dụng cho thiết bị này.";
+  "Nhắc lúc khoảng 8h sáng khi có khoản trả góp, định kỳ hoặc nợ đến hẹn. Chỉ áp dụng cho thiết bị này.";
 export const PUSH_DENIED =
   "Bạn đã chặn thông báo. Hãy cho phép lại trong cài đặt của trình duyệt hoặc điện thoại.";
 export const PUSH_NEEDS_INSTALL =

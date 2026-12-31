@@ -1,3 +1,5 @@
+import { differenceInCalendarDays } from "date-fns";
+import { keyToLocalDate } from "@/lib/date-range";
 import type { DebtClient, DebtDirection } from "@/types";
 
 // Pure rules for debts. Kept free of server imports so the form can share it.
@@ -45,6 +47,29 @@ export function dueState(dueDate: string | null, today: string): DueState {
   if (!dueDate) return "none";
   if (dueDate < today) return "late";
   return dueDate === today ? "today" : "upcoming";
+}
+
+/** dd/MM, with the year only for a far date in another year. */
+export function shortDate(key: string, today: string): string {
+  const [year, month, day] = key.split("-");
+  const near =
+    today.startsWith(year) ||
+    Math.abs(differenceInCalendarDays(keyToLocalDate(key), keyToLocalDate(today))) < 180;
+  return `${day}/${month}${near ? "" : `/${year}`}`;
+}
+
+export function overdueText(dueDate: string, today: string): string {
+  return `Quá hạn ${differenceInCalendarDays(keyToLocalDate(today), keyToLocalDate(dueDate))} ngày`;
+}
+
+/** Active debts due today or overdue, the most overdue first. */
+export function dueDebts(items: DebtClient[], today: string) {
+  return items
+    .filter(
+      (item): item is DebtClient & { dueDate: string } =>
+        item.status === "active" && item.dueDate !== null && item.dueDate <= today,
+    )
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 }
 
 export interface PersonGroup {

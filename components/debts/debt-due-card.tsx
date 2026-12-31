@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { ChevronRight, HandCoins } from "lucide-react";
-import { dueDebts, overdueText, useDebts } from "@/components/debts/use-debts";
+import { useDebts } from "@/components/debts/use-debts";
+import { dueDebts, overdueText } from "@/lib/debt";
 import { formatVnd } from "@/lib/format";
 
 /** The most overdue debt, on the dashboard. Only leads to the debts page. */
@@ -35,7 +36,7 @@ export function DebtDueCard() {
       </Link>
       {due.length > 1 ? (
         <Link
-          href="/debts"
+          href={`/debts?tab=${due[1].direction}`}
           className="mt-1 ml-8 inline-flex min-h-11 items-center text-[0.8125rem] font-medium underline-offset-4 hover:underline md:min-h-6"
         >
           và {due.length - 1} khoản khác

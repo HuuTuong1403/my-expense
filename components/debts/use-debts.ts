@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { differenceInCalendarDays } from "date-fns";
 import { listDebtsAction } from "@/actions/debts";
-import { keyToLocalDate } from "@/lib/date-range";
 import { groupByPerson, personKey } from "@/lib/debt";
 import type { DebtClient, DebtDirection } from "@/types";
 
@@ -46,29 +44,6 @@ export function walletLabel(entry: { walletId: string | null; walletName?: strin
   return entry.walletId ? (entry.walletName ?? "Ví đã xóa") : NO_WALLET;
 }
 
-/** dd/MM, with the year only for a far date in another year. */
-export function shortDate(key: string, today: string): string {
-  const [year, month, day] = key.split("-");
-  const near =
-    today.startsWith(year) ||
-    Math.abs(differenceInCalendarDays(keyToLocalDate(key), keyToLocalDate(today))) < 180;
-  return `${day}/${month}${near ? "" : `/${year}`}`;
-}
-
-export function overdueText(dueDate: string, today: string): string {
-  return `Quá hạn ${differenceInCalendarDays(keyToLocalDate(today), keyToLocalDate(dueDate))} ngày`;
-}
-
-/** Active debts due today or overdue, the most overdue first. */
-export function dueDebts(items: DebtClient[], today: string) {
-  return items
-    .filter(
-      (item): item is DebtClient & { dueDate: string } =>
-        item.status === "active" && item.dueDate !== null && item.dueDate <= today,
-    )
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-}
-
 function tabOf(debt: DebtClient): DebtTab {
   return debt.status === "settled" ? "done" : debt.direction;
 }
@@ -87,7 +62,7 @@ function viewUrl(tab: DebtTab, person?: string, confirm?: string): string {
 /**
  * What the page shows, taken from the address: `person` in `tab`, or else the
  * tab and person of the debt named by `confirm` (from a link or notification).
- * `ready` says that `items` is not about to be replaced by newer data.
+ * `ready` says that `items` has loaded and is not about to be replaced.
  */
 export function useDebtView(items: DebtClient[] | undefined, ready: boolean) {
   const params = useSearchParams();
@@ -104,21 +79,36 @@ export function useDebtView(items: DebtClient[] | undefined, ready: boolean) {
     : (DEBT_TABS.find((entry) => entry.value === tabParam)?.value ?? "lend");
   const groups = groupByPerson((items ?? []).filter((item) => tabOf(item) === tab));
   const key = linked ? personKey(linked.person) : personParam;
-  const opened = groups.find((group) => group.key === key) ?? null;
+  const exact = groups.find((group) => group.key === key);
+  // The debts last shown for the person in the address, to find a renamed person again.
+  const [last, setLast] = useState({ key: "", ids: "" });
+  if (exact) {
+    const ids = exact.items.map((item) => item.id).join();
+    if (last.key !== exact.key || last.ids !== ids) {
+      setLast({ key: exact.key, ids });
+    }
+  }
+  const renamed =
+    !exact && key !== null && key === last.key
+      ? groups.find((group) => group.items.some((item) => last.ids.includes(item.id)))
+      : undefined;
+  const opened = exact ?? renamed ?? null;
 
   const missing = ready && !opened && (personParam !== null || linkedId !== null);
-  const linkedUrl =
-    ready && linked && linkedId ? viewUrl(tab, personKey(linked.person), linkedId) : null;
+  // Written out in full, so that settling a linked debt does not switch tabs.
+  const fullUrl =
+    ready && opened && opened.key !== personParam
+      ? viewUrl(tab, opened.key, linkedId ?? undefined)
+      : null;
 
   useEffect(() => {
     if (missing) {
       // For example after the person's last debt was settled.
       leavePerson(pushedUrl, tab);
-    } else if (linkedUrl) {
-      // Written out in full, so that settling the debt does not switch tabs.
-      window.history.replaceState(null, "", linkedUrl);
+    } else if (fullUrl) {
+      replacePerson(pushedUrl, fullUrl);
     }
-  }, [missing, linkedUrl, tab]);
+  }, [missing, fullUrl, tab]);
 
   return {
     tab,
@@ -128,14 +118,32 @@ export function useDebtView(items: DebtClient[] | undefined, ready: boolean) {
     setTab: (next: DebtTab) => window.history.replaceState(null, "", viewUrl(next)),
     openPerson: (person: string) => {
       const url = viewUrl(tab, person);
-      if (url !== window.location.search) {
+      if (opened) {
+        // From one person to another, beside the list: the list stays one step back.
+        replacePerson(pushedUrl, url);
+      } else {
         window.history.pushState(null, "", url);
         pushedUrl.current = window.location.search;
       }
       window.scrollTo(0, 0);
     },
+    /** Names in the address the person a wide screen shows by default. */
+    pinPerson: (person: string) => {
+      if (!opened) {
+        window.history.replaceState(null, "", viewUrl(tab, person));
+      }
+    },
     closePerson: () => leavePerson(pushedUrl, tab),
   };
+}
+
+/** Shows another person in the same history entry, still one step from the list if it was. */
+function replacePerson(pushedUrl: React.RefObject<string | null>, url: string) {
+  const fromList = pushedUrl.current === window.location.search;
+  window.history.replaceState(null, "", url);
+  if (fromList) {
+    pushedUrl.current = window.location.search;
+  }
 }
 
 /** Back to the list: a step back when it is there, so that no copy of it piles up. */

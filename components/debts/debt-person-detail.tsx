@@ -7,7 +7,6 @@ import type { PayMode } from "@/components/debts/debt-payment-dialog";
 import {
   DIRECTION_LABEL,
   debtTitle,
-  shortDate,
   walletLabel,
   type DebtTab,
 } from "@/components/debts/use-debts";
@@ -22,7 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Progress } from "@/components/ui/progress";
-import type { PersonGroup } from "@/lib/debt";
+import { shortDate, type PersonGroup } from "@/lib/debt";
 import { formatVnd } from "@/lib/format";
 import type { DebtClient, DebtPaymentClient } from "@/types";
 
@@ -91,7 +90,8 @@ function DebtCard({
 }: DebtActions & { debt: DebtClient; today: string }) {
   const active = debt.status === "active";
   const title = debtTitle(debt);
-  const payments = [...debt.payments].sort((a, b) => b.date.localeCompare(a.date));
+  // Stored in the order they were recorded; the newest comes first here.
+  const payments = [...debt.payments].reverse().sort((a, b) => b.date.localeCompare(a.date));
 
   return (
     <Card id={`debt-${debt.id}`} className="scroll-my-4">

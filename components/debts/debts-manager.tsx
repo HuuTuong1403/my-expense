@@ -39,7 +39,8 @@ interface DeleteTarget {
 export function DebtsManager() {
   const query = useDebts();
   const items = query.data?.items;
-  const view = useDebtView(items, !query.isFetching);
+  // Without data, or with a refresh waiting for the network, nothing is known to be missing.
+  const view = useDebtView(items, query.isSuccess && query.fetchStatus === "idle");
   const { run } = useAction();
   const [form, setForm] = useState<{ open: boolean; item: DebtClient | null }>({
     open: false,
@@ -53,7 +54,7 @@ export function DebtsManager() {
     target: null,
   });
 
-  if (query.isError) {
+  if (query.isError && !query.data) {
     return (
       <div className="space-y-3">
         <PageHeader title="Ghi nợ" back />
@@ -80,6 +81,9 @@ export function DebtsManager() {
   const { tab, groups, opened } = view;
   // A wide screen always has a person beside the list.
   const shown = opened ?? groups[0];
+  const deletingDebt =
+    items.find((item) => item.id === deleting.target?.debt.id) ?? deleting.target?.debt;
+  const deletingPayment = deleting.target?.payment;
   const formItem = items.find((item) => item.id === form.item?.id) ?? form.item;
 
   const add = () => setForm({ open: true, item: null });
@@ -178,7 +182,11 @@ export function DebtsManager() {
                   setPayMode(mode);
                   setPayingId(debt.id);
                 }}
-                onEdit={(debt) => setForm({ open: true, item: debt })}
+                onEdit={(debt) => {
+                  // Keeps this person beside the list if the edit changes the order.
+                  view.pinPerson(shown.key);
+                  setForm({ open: true, item: debt });
+                }}
                 onDelete={(debt) => setDeleting({ open: true, target: { debt } })}
                 onDeletePayment={(debt, payment) =>
                   setDeleting({ open: true, target: { debt, payment } })
@@ -209,11 +217,15 @@ export function DebtsManager() {
         open={deleting.open}
         onOpenChange={(open) => setDeleting((current) => ({ ...current, open }))}
         title={
-          deleting.target?.payment
-            ? `Xóa lần trả ${formatVnd(deleting.target.payment.amount)}?`
-            : `Xóa ${deleting.target ? debtTitle(deleting.target.debt) : "khoản nợ"}?`
+          deletingPayment
+            ? `Xóa lần trả ${formatVnd(deletingPayment.amount)}?`
+            : `Xóa ${deletingDebt ? debtTitle(deletingDebt) : "khoản nợ"}?`
         }
-        description={deleting.target ? deleteDescription(deleting.target) : ""}
+        description={
+          deletingDebt
+            ? deleteDescription({ debt: deletingDebt, payment: deletingPayment })
+            : ""
+        }
         confirmLabel="Xóa"
         destructive
         onConfirm={() => {

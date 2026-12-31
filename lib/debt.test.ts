@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   debtNote,
   debtTotals,
+  dueDebts,
   dueState,
   groupByPerson,
   moneyDirection,
+  overdueText,
   personKey,
+  shortDate,
 } from "@/lib/debt";
 import type { DebtClient } from "@/types";
 
@@ -78,6 +81,35 @@ describe("debt people and dates", () => {
       debt({ person: "Đức" }),
     ]);
     expect(groups.map((g) => g.person)).toEqual(["Đức", "Em"]);
+  });
+});
+
+describe("due debts", () => {
+  const today = "2026-12-31";
+
+  it("writes the year only for a far date in another year", () => {
+    expect(shortDate("2026-01-02", today)).toBe("02/01");
+    expect(shortDate("2027-01-05", today)).toBe("05/01");
+    // 179 and 180 days ahead.
+    expect(shortDate("2027-06-28", today)).toBe("28/06");
+    expect(shortDate("2027-06-29", today)).toBe("29/06/2027");
+    expect(shortDate("2025-11-20", today)).toBe("20/11/2025");
+  });
+
+  it("counts the days a debt is overdue", () => {
+    expect(overdueText("2026-12-30", today)).toBe("Quá hạn 1 ngày");
+    expect(overdueText("2026-11-30", today)).toBe("Quá hạn 31 ngày");
+  });
+
+  it("lists active debts due by today, the most overdue first", () => {
+    const items = [
+      debt({ id: "today", dueDate: today }),
+      debt({ id: "none" }),
+      debt({ id: "later", dueDate: "2027-01-01" }),
+      debt({ id: "settled", dueDate: "2026-12-01", status: "settled" }),
+      debt({ id: "late", dueDate: "2026-12-28" }),
+    ];
+    expect(dueDebts(items, today).map((item) => item.id)).toEqual(["late", "today"]);
   });
 });
 

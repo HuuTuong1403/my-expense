@@ -18,7 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { listSavingsAccountsAction } from "@/actions/savings";
-import { dueDebts, useDebts } from "@/components/debts/use-debts";
+import { useDebts } from "@/components/debts/use-debts";
 import { useInstallments } from "@/components/installments/use-installments";
 import { InstallCard } from "@/components/layout/install-card";
 import { PageHeader } from "@/components/layout/page-header";
@@ -28,6 +28,7 @@ import { useTemplates } from "@/components/templates/use-templates";
 import { ExcelDialog } from "@/components/transactions/excel-dialog";
 import { Card } from "@/components/ui/card";
 import { useSelectedWallet } from "@/components/wallets/selected-wallet-context";
+import { dueDebts } from "@/lib/debt";
 
 export function MoreView() {
   const { wallets } = useSelectedWallet();
