@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CreditCard,
   FileSpreadsheet,
+  HandCoins,
   Landmark,
   Repeat,
   Settings,
@@ -17,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { listSavingsAccountsAction } from "@/actions/savings";
+import { dueDebts, useDebts } from "@/components/debts/use-debts";
 import { useInstallments } from "@/components/installments/use-installments";
 import { InstallCard } from "@/components/layout/install-card";
 import { PageHeader } from "@/components/layout/page-header";
@@ -31,6 +33,7 @@ export function MoreView() {
   const { wallets } = useSelectedWallet();
   const recurring = useRecurringOverview();
   const installments = useInstallments();
+  const debts = useDebts();
   const templates = useTemplates();
   const savings = useQuery({
     queryKey: ["savings-accounts"],
@@ -49,6 +52,7 @@ export function MoreView() {
   const waiting = recurring.data?.rules.filter((rule) => rule.pendingCount > 0).length ?? 0;
   const dueInstallments =
     installments.data?.items.filter((item) => item.pendingCount > 0).length ?? 0;
+  const dueDebtCount = debts.data ? dueDebts(debts.data.items, debts.data.today).length : 0;
 
   return (
     <div className="space-y-4">
@@ -73,6 +77,12 @@ export function MoreView() {
           icon={CreditCard}
           label="Trả góp"
           detail={dueInstallments > 0 ? `${dueInstallments} khoản đến hạn` : undefined}
+        />
+        <MoreRow
+          href="/debts"
+          icon={HandCoins}
+          label="Ghi nợ"
+          detail={dueDebtCount > 0 ? `${dueDebtCount} khoản đến hẹn` : undefined}
         />
         <MoreRow href="/reports" icon={ChartPie} label="Báo cáo" />
       </Card>

@@ -6,6 +6,7 @@ import { ChartPie, Search } from "lucide-react";
 import { getDashboardSummary } from "@/actions/dashboard";
 import { BudgetBar } from "@/components/budgets/budget-bar";
 import { DailyBudgetCard } from "@/components/budgets/daily-budget-card";
+import { DebtDueCard } from "@/components/debts/debt-due-card";
 import { InstallmentPendingCard } from "@/components/installments/installment-pending-card";
 import { PageHeader } from "@/components/layout/page-header";
 import { RecurringPendingCard } from "@/components/recurring/recurring-pending-card";
@@ -87,6 +88,9 @@ export function DashboardView({ data: initialData }: DashboardViewProps) {
           </div>
           <div className="order-2 empty:hidden">
             <InstallmentPendingCard />
+          </div>
+          <div className="order-2 empty:hidden">
+            <DebtDueCard />
           </div>
           <div className="order-3 empty:hidden">
             <QuickRecordSection />

@@ -12,7 +12,7 @@ import { InstallmentSettleDialog } from "@/components/installments/installment-s
 import {
   formatDateKey,
   useInstallments,
-  useSelectedInstallment,
+  useSelectedItem,
 } from "@/components/installments/use-installments";
 import { PageHeader } from "@/components/layout/page-header";
 import { PushInvite } from "@/components/push/push-invite";
@@ -41,11 +41,11 @@ export function InstallmentsManager() {
     open: false,
     item: null,
   });
-  const [confirming, setConfirmingId] = useSelectedInstallment(
+  const [confirming, setConfirmingId] = useSelectedItem(
     query.data?.items,
     (item) => item.pendingCount > 0,
   );
-  const [settling, setSettlingId] = useSelectedInstallment(
+  const [settling, setSettlingId] = useSelectedItem(
     query.data?.items,
     (item) => item.status === "active",
   );

@@ -11,16 +11,28 @@ interface PageHeaderProps {
   subtitle?: string;
   /** Pages reached from "Thêm" show a back button on mobile. */
   back?: boolean;
+  /** Shows a back button that does this instead, at every width. */
+  onBack?: () => void;
   /** Icon buttons for this page. */
   children?: React.ReactNode;
 }
 
-export function PageHeader({ title, subtitle, back, children }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, back, onBack, children }: PageHeaderProps) {
   const addTransaction = useAddTransaction();
 
   return (
     <header className="flex min-h-11 items-center gap-2">
-      {back ? (
+      {onBack ? (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="-ml-2"
+          aria-label="Quay lại"
+          onClick={onBack}
+        >
+          <ChevronLeft />
+        </Button>
+      ) : back ? (
         <Button variant="ghost" size="icon" className="-ml-2 md:hidden" asChild>
           <Link href="/more" aria-label="Quay lại">
             <ChevronLeft />
@@ -36,7 +48,7 @@ export function PageHeader({ title, subtitle, back, children }: PageHeaderProps)
         <h1
           className={cn(
             "truncate font-semibold md:text-[1.375rem] md:leading-7",
-            back || subtitle ? "text-[1.0625rem] leading-6" : "text-[1.375rem] leading-7",
+            back || onBack || subtitle ? "text-[1.0625rem] leading-6" : "text-[1.375rem] leading-7",
           )}
         >
           {title}

@@ -6,7 +6,7 @@ import { InstallmentConfirmDialog } from "@/components/installments/installment-
 import {
   formatDateKey,
   useInstallments,
-  useSelectedInstallment,
+  useSelectedItem,
 } from "@/components/installments/use-installments";
 import { Button } from "@/components/ui/button";
 import { formatVnd } from "@/lib/format";
@@ -14,7 +14,7 @@ import { formatVnd } from "@/lib/format";
 /** The installment with the oldest due period, on the dashboard. */
 export function InstallmentPendingCard() {
   const { data } = useInstallments();
-  const [confirming, setConfirmingId] = useSelectedInstallment(
+  const [confirming, setConfirmingId] = useSelectedItem(
     data?.items,
     (item) => item.pendingCount > 0,
   );

@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { listInstallmentsAction } from "@/actions/installments";
 import { keyToLocalDate } from "@/lib/date-range";
 import { formatDate } from "@/lib/format";
-import type { InstallmentClient } from "@/types";
 
 export const INSTALLMENTS_QUERY_KEY = ["installments"];
 
@@ -23,12 +22,12 @@ export function useInstallments() {
 }
 
 /**
- * The installment a dialog was opened for, as the current data has it. One that
+ * The item a dialog was opened for, as the current data has it. One that
  * no longer qualifies is forgotten, so that its dialog cannot come back later.
  */
-export function useSelectedInstallment(
-  items: InstallmentClient[] | undefined,
-  qualifies: (item: InstallmentClient) => boolean,
+export function useSelectedItem<T extends { id: string }>(
+  items: T[] | undefined,
+  qualifies: (item: T) => boolean,
 ) {
   const [id, setId] = useState<string | null>(null);
   const item = items?.find((entry) => entry.id === id && qualifies(entry)) ?? null;
@@ -42,7 +41,7 @@ export function useSelectedInstallment(
  * What a dialog shows: `item`, or the last one while the dialog is closing.
  * `setSaving(true)` keeps the same item while its own save refreshes the data.
  */
-export function useDialogItem(item: InstallmentClient | null) {
+export function useDialogItem<T extends { id: string }>(item: T | null) {
   const [shown, setShown] = useState(item);
   const [saving, setSaving] = useState(false);
   if (item && item !== shown && !(saving && item.id === shown?.id)) {
