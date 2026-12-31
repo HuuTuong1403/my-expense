@@ -1,7 +1,7 @@
 # Chi tiêu nhóm
 
 - **Ngày:** 2026-12-31
-- **Trạng thái:** Chờ duyệt
+- **Trạng thái:** Đã duyệt
 - **Giao diện:** đã duyệt, màn 31–44 ([người tạo](../../design/figma-plugin/preview-4.png), [điện thoại](../../design/figma-plugin/preview-5.png), [máy tính](../../design/figma-plugin/preview-6.png)); nguồn vẽ: `docs/design/figma-plugin/src/group.js`
 
 ## 1. Mục tiêu
