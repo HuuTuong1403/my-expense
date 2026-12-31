@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { runRecurringAction } from "@/actions/recurring";
+import { DEBTS_QUERY_KEY } from "@/components/debts/use-debts";
 import { INSTALLMENTS_QUERY_KEY } from "@/components/installments/use-installments";
 import { RECURRING_QUERY_KEY } from "@/components/recurring/use-recurring-action";
 import { toVnDateKey } from "@/lib/date-range";
@@ -31,6 +32,8 @@ export function RecurringRunner() {
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: RECURRING_QUERY_KEY }),
             queryClient.invalidateQueries({ queryKey: INSTALLMENTS_QUERY_KEY }),
+            // Also supplies `today` to the debts feature, and marks what is due.
+            queryClient.invalidateQueries({ queryKey: DEBTS_QUERY_KEY }),
           ]);
           return;
         }

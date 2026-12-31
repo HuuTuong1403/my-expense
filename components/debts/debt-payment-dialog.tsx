@@ -87,7 +87,8 @@ function PaymentForm({
   const { person, remaining } = item;
   const moneyIn = moneyDirection(item.direction, "payment") === "in";
   const [typedAmount, setTypedAmount] = useState<number | "">("");
-  const [pickedDate, setPickedDate] = useState(today);
+  // null means today, also when the day changes while the dialog is open.
+  const [pickedDate, setPickedDate] = useState<string | null>(null);
   // null means "the wallet the debt started with".
   const [pickedWallet, setPickedWallet] = useState<string | null>(null);
 
@@ -107,7 +108,7 @@ function PaymentForm({
   const walletId = wallet && wallet.id !== NONE ? wallet.id : null;
 
   const amount = settling ? remaining : parseAmountInput(typedAmount);
-  const date = settling ? today : pickedDate;
+  const date = settling ? today : (pickedDate ?? today);
   const left = remaining - amount;
   const badDate = date < item.date || date > today;
 

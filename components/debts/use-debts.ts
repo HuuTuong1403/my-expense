@@ -22,9 +22,11 @@ export const DIRECTION_LABEL: Record<DebtDirection, string> = {
 
 export const NO_WALLET = "Không dùng ví";
 
+export const DEBTS_QUERY_KEY = ["debts"];
+
 export function useDebts() {
   return useQuery({
-    queryKey: ["debts"],
+    queryKey: DEBTS_QUERY_KEY,
     queryFn: async () => {
       const result = await listDebtsAction();
       if (!result.success) {

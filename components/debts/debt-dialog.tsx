@@ -88,7 +88,9 @@ function DebtForm({
   const [usesWallet, setUsesWallet] = useState(item ? item.walletId !== null : true);
   // "" means "use the default wallet".
   const [walletId, setWalletId] = useState(item?.walletId ?? "");
-  const [date, setDate] = useState(item?.date ?? today);
+  // null means today, also when the day changes while the form is open.
+  const [pickedDate, setDate] = useState(item?.date ?? null);
+  const date = pickedDate ?? today;
   const [dueDate, setDueDate] = useState(item?.dueDate ?? null);
   const [note, setNote] = useState(item?.note ?? "");
 
