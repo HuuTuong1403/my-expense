@@ -305,3 +305,40 @@ export interface GroupRowClient {
   /** Only the cells typed by hand, by member id. */
   shares: Record<string, number>;
 }
+
+export interface GroupSummary {
+  id: string;
+  name: string;
+  memberNames: string[];
+  rowCount: number;
+  total: number;
+}
+
+export interface GroupSheet {
+  id: string;
+  name: string;
+  mode: GroupMode;
+  version: number;
+  settingsVersion: number;
+  role: "owner" | "editor" | "reader";
+  memberId: string | null;
+  members: GroupMemberClient[];
+  fundEnabled: boolean;
+  fundPerPerson: number;
+  rows: GroupRowClient[];
+  today: string;
+  /** Only for the owner. */
+  linkPath?: string;
+}
+
+export type GroupView =
+  | { state: "sheet"; sheet: GroupSheet }
+  | { state: "pick"; name: string; members: { id: string; name: string; claimed: boolean }[] }
+  | { state: "full"; name: string; memberCount: number }
+  | { state: "gone" };
+
+export interface RealtimeGrant {
+  token: string;
+  channel: string;
+  clientId: string;
+}

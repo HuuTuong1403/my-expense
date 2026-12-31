@@ -15,6 +15,11 @@ export const proxy = auth((request) => {
     return NextResponse.next();
   }
 
+  // A group opened from its link: no account is needed.
+  if (pathname.startsWith("/nhom/")) {
+    return NextResponse.next();
+  }
+
   if (isAuthPath) {
     if (isLoggedIn) {
       return NextResponse.redirect(new URL("/", nextUrl));

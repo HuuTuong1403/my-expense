@@ -166,13 +166,14 @@ export async function setMode(
 export async function rotateLink(
   ownerId: string,
   groupId: string,
-): Promise<{ oldChannelKey: string } | null> {
+): Promise<{ oldChannelKey: string; version: number } | null> {
   if (!isObjectId(groupId)) return null;
   const old = await ExpenseGroup.findOneAndUpdate(
     { _id: groupId, ownerId },
     { $set: { linkToken: randomKey(), channelKey: randomKey() }, $inc: { version: 1 } },
   ).lean();
-  return old ? { oldChannelKey: old.channelKey } : null;
+  // The document from before the update, which added 1.
+  return old ? { oldChannelKey: old.channelKey, version: old.version + 1 } : null;
 }
 
 /** Frees a name; its numbers stay. The owner's name cannot be freed. */
@@ -273,11 +274,14 @@ export async function linkAccount(groupId: string, visitor: Visitor): Promise<vo
   );
 }
 
-/** Deletes a group with all its rows. */
+/**
+ * Deletes a group with all its rows. `version` is one above the last, for the
+ * message telling the open pages.
+ */
 export async function deleteGroup(
   ownerId: string,
   groupId: string,
-): Promise<{ channelKey: string } | null> {
+): Promise<{ channelKey: string; version: number } | null> {
   if (!isObjectId(groupId)) return null;
   return withMongoTransaction(async (session) => {
     const group = await ExpenseGroup.findOneAndDelete(
@@ -286,6 +290,6 @@ export async function deleteGroup(
     ).lean();
     if (!group) return null;
     await GroupExpense.deleteMany({ groupId }, { session });
-    return { channelKey: group.channelKey };
+    return { channelKey: group.channelKey, version: group.version + 1 };
   });
 }

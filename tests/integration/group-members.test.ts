@@ -367,7 +367,7 @@ describe("setMode and rotateLink", () => {
     await claimMember(token, ids[1], signedOut("dev-b"));
     const { channelKey } = await stored();
     expect(await rotateLink(newId(), groupId)).toBeNull();
-    expect(await rotateLink(ownerId, groupId)).toEqual({ oldChannelKey: channelKey });
+    expect(await rotateLink(ownerId, groupId)).toEqual({ oldChannelKey: channelKey, version: 2 });
     const after = await stored();
     expect(after.linkToken).not.toBe(token);
     expect(after.channelKey).not.toBe(channelKey);
@@ -504,11 +504,11 @@ describe("deleteGroup", () => {
     await addRow();
     const other = await createGroup(ownerId, input());
     await GroupExpense.create({ groupId: other, date: "2026-12-31", amount: 1 });
-    const { channelKey } = await stored();
+    const { channelKey, version } = await stored();
 
     expect(await deleteGroup(newId(), groupId)).toBeNull();
     expect(await GroupExpense.countDocuments({ groupId })).toBe(2);
-    expect(await deleteGroup(ownerId, groupId)).toEqual({ channelKey });
+    expect(await deleteGroup(ownerId, groupId)).toEqual({ channelKey, version: version + 1 });
     expect(await ExpenseGroup.findById(groupId)).toBeNull();
     expect(await GroupExpense.countDocuments({ groupId })).toBe(0);
     expect(await GroupExpense.countDocuments({ groupId: other })).toBe(1);
