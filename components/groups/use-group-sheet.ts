@@ -13,8 +13,15 @@ import { GROUPS_QUERY_KEY, GROUP_SHEET_QUERY_KEY } from "@/components/groups/use
 import { undoToast } from "@/components/undo-toast";
 import { useLeaveWarning } from "@/hooks/use-leave-warning";
 import type { GroupRef } from "@/lib/group-access";
-import { ROW_GONE, TRY_AGAIN } from "@/lib/group-form";
+import {
+  GROUP_NOT_FOUND,
+  NOT_SAVED,
+  ROW_GONE,
+  TRY_AGAIN,
+  WRITE_DENIED,
+} from "@/lib/group-form";
 import type { CellChange } from "@/lib/group-rows";
+import { canWrite } from "@/lib/group-view";
 import { newObjectId } from "@/lib/object-id";
 import { applyOverlay, newerView, type Overlay } from "@/lib/sheet-overlay";
 import type { SendResult } from "@/lib/sheet-sender";
@@ -35,6 +42,12 @@ function toResult(answer: WriteAnswer): SendResult {
 /** The same message once, however many cells it is about. */
 function report(message: string) {
   toast.error(message, { id: message });
+}
+
+function reportRefusal(message: string) {
+  // Why the person may not edit any more is said by the page itself.
+  const noAccess = message === WRITE_DENIED || message === GROUP_NOT_FOUND;
+  report(noAccess ? NOT_SAVED : message);
 }
 
 function withOverlay(sheet: GroupSheet, overlay: Overlay): GroupSheet {
@@ -62,7 +75,7 @@ function createSession(queryClient: QueryClient, ref: GroupRef) {
     addRow: async (row) => toResult(await addRowAction({ ref, row })),
     saveCell: async (rowId, change) => toResult(await setCellAction({ ref, rowId, change })),
     deleteRow: async (rowId) => toResult(await deleteRowAction({ ref, rowId })),
-    onRefused: report,
+    onRefused: reportRefusal,
     onStuck: skipHungAction,
     onIdle: () => {
       void queryClient.invalidateQueries({ queryKey });
@@ -95,7 +108,10 @@ function createSession(queryClient: QueryClient, ref: GroupRef) {
       return id;
     },
     saveCell(rowId: string, change: CellChange): void {
-      writer.saveCell(rowId, change);
+      const view = queryClient.getQueryData<GroupView>(queryKey);
+      // The text of a cell that was open when the sheet was taken away.
+      if (view && !canWrite(view)) report(NOT_SAVED);
+      else writer.saveCell(rowId, change);
     },
     async deleteRow(rowId: string): Promise<void> {
       const row = shownSheet()?.rows.find((item) => item.id === rowId);
@@ -177,7 +193,7 @@ export function useGroupSheet(ref: GroupRef, { poll = true }: { poll?: boolean }
     },
     staleTime: 0,
     // Only while the tab is visible.
-    refetchInterval: (query) => (poll && query.state.data?.state !== "gone" ? POLL_MS : false),
+    refetchInterval: poll ? POLL_MS : false,
     refetchOnWindowFocus: "always",
   });
 
@@ -186,6 +202,11 @@ export function useGroupSheet(ref: GroupRef, { poll = true }: { poll?: boolean }
       writer.prune(data.sheet.version, data.sheet.rows.map((row) => row.id));
     }
   }, [data, writer]);
+
+  // A reader must not see text that nobody else will ever get as if it were saved.
+  useEffect(() => {
+    if ("token" in ref && data && !canWrite(data) && writer.discardFailed()) report(NOT_SAVED);
+  }, [ref, data, overlay, writer]);
 
   const view = useMemo<GroupView | undefined>(
     () =>
@@ -196,7 +217,9 @@ export function useGroupSheet(ref: GroupRef, { poll = true }: { poll?: boolean }
   return {
     view,
     isError,
-    refetch: () => void refetch(),
+    refetch: async () => {
+      await refetch();
+    },
     addRow,
     saveCell,
     deleteRow,

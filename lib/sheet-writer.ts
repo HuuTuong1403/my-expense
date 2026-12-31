@@ -114,6 +114,19 @@ export class SheetWriter {
     for (let i = 0; i < lost.length; i++) this.sender.onRefused(ROW_GONE);
   }
 
+  /**
+   * Forgets what could not be sent, for when the person may not write any more.
+   * What is still on its way is left to the server's answer. True if anything was lost.
+   */
+  discardFailed(): boolean {
+    const rows = [...this.overlay.rows].filter(([, { status }]) => status.state === "failed");
+    const cells = [...this.overlay.cells].filter(([, { status }]) => status.state === "failed");
+    if (rows.length + cells.length === 0) return false;
+    this.edit((next) => cells.forEach(([key]) => next.cells.delete(key)));
+    rows.forEach(([rowId]) => this.dropRow(rowId));
+    return true;
+  }
+
   /** Creates a row again that could not be, then its cells: they were waiting for it. */
   private retryCreation(rowId: string): boolean {
     const entry = this.overlay.rows.get(rowId);

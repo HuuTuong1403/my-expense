@@ -8,8 +8,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { forgotPasswordAction } from "@/actions/auth";
+import { withCallbackUrl } from "@/lib/callback-url";
 
-export function ForgotPasswordForm() {
+interface ForgotPasswordFormProps {
+  /** The page to go on to after login, already checked by safeCallbackUrl. */
+  callbackUrl: string;
+}
+
+export function ForgotPasswordForm({ callbackUrl }: ForgotPasswordFormProps) {
   const [email, setEmail] = useState("");
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -46,7 +52,7 @@ export function ForgotPasswordForm() {
             {message} Liên kết có hiệu lực trong 1 giờ. Nếu chưa thấy, hãy kiểm tra thư mục Spam.
           </p>
         ) : null}
-        <Link className="mt-3 inline-block py-1.5 text-sm font-medium text-primary hover:underline" href="/login">
+        <Link className="mt-3 inline-block py-1.5 text-sm font-medium text-primary hover:underline" href={withCallbackUrl("/login", callbackUrl)}>
           Quay lại đăng nhập
         </Link>
       </CardContent>

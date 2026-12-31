@@ -232,7 +232,7 @@ export function GroupSheetView({ sheet, groupRef, others, onActiveCell }: GroupS
       )}
       {panel}
       <ConfirmDialog
-        open={deleting.open && deletingRow !== undefined}
+        open={editable && deleting.open && deletingRow !== undefined}
         onOpenChange={(open) => setDeleting((current) => ({ ...current, open }))}
         title={`Xóa dòng ${deletingIndex + 1}?`}
         description={[

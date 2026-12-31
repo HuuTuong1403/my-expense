@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { useLeaveWarning } from "@/hooks/use-leave-warning";
-import { ROW_GONE } from "@/lib/group-form";
+import { NOT_SAVED, ROW_GONE } from "@/lib/group-form";
 import type { CellChange } from "@/lib/group-rows";
 import { cellChange, cellText, isSameValue } from "@/lib/sheet-cells";
 import {
@@ -46,18 +46,20 @@ export function useSheetEditing(options: SheetEditingOptions) {
   const { rows, columns, editable, compact, unsaved, addRow, saveCell, retry, onActiveCell } =
     options;
   const [state, setState] = useState<Editing | null>(null);
-  const [lostRows, setLostRows] = useState(0);
+  const [lost, setLost] = useState<{ message: string } | null>(null);
 
   const row = state ? rows.find((item) => item.id === state.at.rowId) : undefined;
   const editing = editable && row && state && columns.includes(state.at.column) ? state : null;
   if (state && !editing) {
     // Closed for good: the cell must not open again by itself if the row comes back.
     setState(null);
-    if (editable && !row) setLostRows((count) => count + 1);
+    if (!editable) {
+      if (state.draft !== state.start) setLost({ message: NOT_SAVED });
+    } else if (!row) setLost({ message: ROW_GONE });
   }
   useEffect(() => {
-    if (lostRows > 0) toast.error(ROW_GONE, { id: ROW_GONE });
-  }, [lostRows]);
+    if (lost) toast.error(lost.message, { id: lost.message });
+  }, [lost]);
 
   const rowId = editing?.at.rowId;
   const column = editing?.at.column;

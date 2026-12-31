@@ -8,6 +8,7 @@ import { DeleteGroupDialog } from "@/components/groups/delete-group-dialog";
 import { GroupFormDialog } from "@/components/groups/group-form-dialog";
 import { GroupShareDialog } from "@/components/groups/group-share-dialog";
 import { GroupSheetView } from "@/components/groups/group-sheet-view";
+import { GroupSummary } from "@/components/groups/group-summary";
 import { useGroupSheet } from "@/components/groups/use-group-sheet";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -18,9 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatVnd } from "@/lib/format";
 import type { GroupRef } from "@/lib/group-access";
-import { groupTotals } from "@/lib/group-split";
 import type { CellAt } from "@/lib/sheet-navigation";
 import type { GroupSheet } from "@/types";
 
@@ -47,7 +46,7 @@ export function GroupPage({ id }: { id: string }) {
       <div className="space-y-3">
         <GroupHeader title="Chi tiêu nhóm" />
         <p className="text-sm text-muted-foreground">Không tải được bảng chi.</p>
-        <Button variant="outline" onClick={refetch}>
+        <Button variant="outline" onClick={() => void refetch()}>
           Thử lại
         </Button>
       </div>
@@ -95,7 +94,7 @@ function OwnerSheet({ sheet, groupRef, onDeleted }: OwnerSheetProps) {
 
   return (
     <div className="grid grid-cols-1 gap-3 md:gap-4.5">
-      <GroupHeader title={sheet.name} subtitle={<Summary sheet={sheet} />}>
+      <GroupHeader title={sheet.name} subtitle={<GroupSummary sheet={sheet} />}>
         <Button
           variant="secondary"
           className="hidden md:inline-flex"
@@ -173,26 +172,6 @@ function useShareLink(open: () => void) {
       window.history.replaceState(null, "", url);
     }
   }, [handled]);
-}
-
-/** "4 người · Quỹ 2.000.000 ₫, còn 200.000 ₫" */
-function Summary({ sheet }: { sheet: GroupSheet }) {
-  const { members, rows, fundEnabled, fundPerPerson } = sheet;
-  const totals = useMemo(
-    () =>
-      groupTotals(rows, members.map((member) => member.id), {
-        enabled: fundEnabled,
-        perPerson: fundPerPerson,
-      }),
-    [rows, members, fundEnabled, fundPerPerson],
-  );
-  const left = `${totals.fundLeft < 0 ? "đang âm" : "còn"} ${formatVnd(Math.abs(totals.fundLeft))}`;
-  return (
-    <>
-      {members.length} người
-      {fundEnabled ? ` · Quỹ ${formatVnd(totals.contributed)}, ${left}` : ""}
-    </>
-  );
 }
 
 interface GroupHeaderProps {

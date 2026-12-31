@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { safeCallbackUrl } from "@/lib/callback-url";
 
 const AUTH_PATHS = ["/login", "/register", "/forgot-password", "/reset-password"];
 
@@ -22,7 +23,9 @@ export const proxy = auth((request) => {
 
   if (isAuthPath) {
     if (isLoggedIn) {
-      return NextResponse.redirect(new URL("/", nextUrl));
+      return NextResponse.redirect(
+        new URL(safeCallbackUrl(nextUrl.searchParams.get("callbackUrl")), nextUrl)
+      );
     }
     return NextResponse.next();
   }

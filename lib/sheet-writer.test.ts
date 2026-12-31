@@ -288,6 +288,28 @@ describe("SheetWriter", () => {
     writer.prune(6, []);
     expect(messages).toEqual([]);
   });
+
+  it("discards what could not be sent once nobody may write", async () => {
+    const { writer, answer, state, waiting, messages } = setup();
+    expect(writer.discardFailed()).toBe(false);
+    void writer.addRow(row("2"));
+    writer.saveCell("2", what("Mới"));
+    await answer(lost);
+    writer.saveCell("1", amount(5));
+    await answer(lost);
+    writer.saveCell("1", what("đang gửi"));
+    expect(state(KEY)).toBe("failed");
+
+    expect(writer.discardFailed()).toBe(true);
+    // Still on its way: the server's answer decides about it.
+    expect([...writer.getOverlay().cells.keys()]).toEqual([cellKey("1", "what")]);
+    expect(writer.getOverlay().rows.size).toBe(0);
+    expect(writer.discardFailed()).toBe(false);
+    await answer(refused("refused"));
+    expect(writer.getOverlay().cells.size).toBe(0);
+    expect(messages).toEqual(["refused"]);
+    expect(waiting).toEqual([]);
+  });
 });
 
 describe("a request that hangs", () => {

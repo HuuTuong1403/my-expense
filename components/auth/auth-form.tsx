@@ -10,18 +10,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { loginAction, loginWithPasskeyAction, registerAction } from "@/actions/auth";
-import { safeCallbackUrl } from "@/lib/callback-url";
+import { withCallbackUrl } from "@/lib/callback-url";
 
 interface AuthFormProps {
   mode: "login" | "register";
+  /** The page that sent the user here, already checked by safeCallbackUrl. */
+  callbackUrl: string;
 }
 
-/** The page that sent the user to login, such as an item opened from a notification. */
-function callbackUrl(): string {
-  return safeCallbackUrl(new URLSearchParams(window.location.search).get("callbackUrl"));
-}
-
-export function AuthForm({ mode }: AuthFormProps) {
+export function AuthForm({ mode, callbackUrl }: AuthFormProps) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -40,7 +37,7 @@ export function AuthForm({ mode }: AuthFormProps) {
       toast.error(result.error);
       return;
     }
-    router.push(callbackUrl());
+    router.replace(callbackUrl);
     router.refresh();
   }
 
@@ -76,7 +73,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         toast.error(result.error);
         return;
       }
-      router.push(callbackUrl());
+      router.replace(callbackUrl);
       router.refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Không xác thực được thiết bị");
@@ -127,18 +124,18 @@ export function AuthForm({ mode }: AuthFormProps) {
           {mode === "login" ? (
             <>
               Chưa có tài khoản?{" "}
-              <Link className="inline-block py-1.5 font-medium text-primary hover:underline" href="/register">
+              <Link className="inline-block py-1.5 font-medium text-primary hover:underline" href={withCallbackUrl("/register", callbackUrl)}>
                 Đăng ký
               </Link>
               <br />
-              <Link className="inline-block py-1.5 font-medium text-primary hover:underline" href="/forgot-password">
+              <Link className="inline-block py-1.5 font-medium text-primary hover:underline" href={withCallbackUrl("/forgot-password", callbackUrl)}>
                 Quên mật khẩu
               </Link>
             </>
           ) : (
             <>
               Đã có tài khoản?{" "}
-              <Link className="inline-block py-1.5 font-medium text-primary hover:underline" href="/login">
+              <Link className="inline-block py-1.5 font-medium text-primary hover:underline" href={withCallbackUrl("/login", callbackUrl)}>
                 Đăng nhập
               </Link>
             </>

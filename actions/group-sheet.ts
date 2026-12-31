@@ -11,7 +11,7 @@ import {
   type GroupRef,
   type Visitor,
 } from "@/lib/group-access";
-import { ROW_GONE, TRY_AGAIN } from "@/lib/group-form";
+import { GROUP_NOT_FOUND, ROW_GONE, TRY_AGAIN, WRITE_DENIED } from "@/lib/group-form";
 import { hashDevice, newDeviceToken, readDeviceToken, saveDeviceToken } from "@/lib/group-device";
 import { claimMember, linkAccount } from "@/lib/group-members";
 import { announce, channelName, realtimeConfigured, realtimeToken } from "@/lib/group-realtime";
@@ -41,10 +41,9 @@ import type { GroupRowClient, GroupSheet, GroupView, RealtimeGrant } from "@/typ
 // lib/group-access. Refs, links, channel keys and cookies are never logged.
 
 const INVALID = "Dữ liệu không hợp lệ";
-const NOT_FOUND = "Không tìm thấy nhóm";
 
 const REFUSED = {
-  denied: "Bạn không còn quyền sửa bảng này",
+  denied: WRITE_DENIED,
   gone: ROW_GONE,
   full: "Tối đa 500 dòng mỗi nhóm",
   invalid: INVALID,
@@ -53,7 +52,7 @@ const REFUSED = {
 const CLAIM_REFUSED = {
   taken: "Tên này vừa có người chọn",
   closed: "Nhóm đang ở chế độ Người đọc",
-  missing: NOT_FOUND,
+  missing: GROUP_NOT_FOUND,
 };
 
 /** An unexpected error must not reach a stranger. */
@@ -117,11 +116,18 @@ async function toSheet(
   };
 }
 
-/** Also called while a page renders, so it must not set cookies. */
+function isLinkOnly(ref: unknown): boolean {
+  return typeof ref === "object" && ref !== null && "token" in ref && !("groupId" in ref);
+}
+
+/** Never sets a cookie: a device gets one only when it picks a name. */
 export async function getGroupViewAction(ref: GroupRef) {
   return guarded(async () => {
     const parsed = groupRefSchema.safeParse(ref);
-    if (!parsed.success) return fail(INVALID);
+    if (!parsed.success) {
+      // A cut-off or mistyped link opens like a dead one.
+      return isLinkOnly(ref) ? ok<GroupView>({ state: "gone" }) : fail(INVALID);
+    }
     const visitor = await currentVisitor();
     let access = await resolveGroupAccess(parsed.data, visitor);
     if (access && visitor.userId && visitor.deviceHash) {
@@ -174,7 +180,7 @@ export async function claimMemberAction(input: { token: string; memberId: string
 /** Announces a write and tells its version, or says why nothing was written. */
 async function written(result: WriteResult, ref: GroupRef, visitor: Visitor) {
   if (typeof result === "string") {
-    if (result === "denied" && !(await resolveGroupAccess(ref, visitor))) return fail(NOT_FOUND);
+    if (result === "denied" && !(await resolveGroupAccess(ref, visitor))) return fail(GROUP_NOT_FOUND);
     return fail(REFUSED[result]);
   }
   after(() => announce(result.channelKey, result.version));
@@ -222,7 +228,7 @@ export async function getRealtimeGrantAction(ref: GroupRef) {
       userId,
       deviceHash: device ? hashDevice(device) : null,
     });
-    if (!access) return fail(NOT_FOUND);
+    if (!access) return fail(GROUP_NOT_FOUND);
     if (!realtimeConfigured()) return ok<RealtimeGrant | null>(null);
 
     let clientId: string;

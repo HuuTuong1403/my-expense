@@ -26,3 +26,17 @@ describe("proxy and group links", () => {
     }
   });
 });
+
+describe("proxy and signed-in visitors of the auth pages", () => {
+  it("sends them to the page they came from, only inside the app", () => {
+    const home = "http://localhost/";
+    const cases = [
+      ["/login", home],
+      ["/login?callbackUrl=%2Fnhom%2Fabc", "http://localhost/nhom/abc"],
+      ["/register?callbackUrl=%2Fnhom%2Fabc", "http://localhost/nhom/abc"],
+      ["/login?callbackUrl=https%3A%2F%2Fevil.com", home],
+      ["/login?callbackUrl=%2F%2Fevil.com", home],
+    ];
+    for (const [from, to] of cases) expect(visit(from, true), from).toBe(to);
+  });
+});

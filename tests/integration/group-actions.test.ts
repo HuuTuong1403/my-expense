@@ -19,6 +19,7 @@ import {
   updateGroupAction,
 } from "@/actions/groups";
 import type { GroupRef } from "@/lib/group-access";
+import { findOwnGroupId } from "@/lib/group-link";
 import type { CellChange, RowInput } from "@/lib/group-rows";
 import { ExpenseGroup } from "@/models/expense-group";
 import { GroupExpense } from "@/models/group-expense";
@@ -450,13 +451,19 @@ describe("getGroupViewAction", () => {
     expect(await view({ groupId })).toEqual({ state: "gone" });
   });
 
+  it("is gone for a malformed link, whoever asks", async () => {
+    for (const who of [asOwner, () => asGuest(DEVICE_B)]) {
+      who();
+      for (const token of ["", "x".repeat(65), { $ne: null }, 1, null]) {
+        expect(await view({ token } as GroupRef), JSON.stringify(token)).toEqual({ state: "gone" });
+      }
+    }
+  });
+
   it("refuses a ref that is not one of the two", async () => {
     const refs: unknown[] = [
       null,
       {},
-      { token: "" },
-      { token: "x".repeat(65) },
-      { token: { $ne: null } },
       { groupId: "nope" },
       { groupId: { $ne: null } },
       { groupId, token },
@@ -492,6 +499,25 @@ describe("getGroupViewAction", () => {
       throw new Error(`boom ${token}`);
     });
     expect(await getGroupViewAction(link())).toEqual(failure("Có lỗi xảy ra, hãy thử lại"));
+    expect(JSON.stringify(log.mock.calls)).not.toContain(token);
+  });
+});
+
+describe("findOwnGroupId", () => {
+  it("knows only the owner of a live link", async () => {
+    expect(await findOwnGroupId(token, ownerId)).toBe(groupId);
+    expect(await findOwnGroupId(token, newId())).toBeNull();
+    expect(await findOwnGroupId("x".repeat(22), ownerId)).toBeNull();
+    expect(await findOwnGroupId("", ownerId)).toBeNull();
+  });
+
+  it("lets the page open when the database fails, and logs no link", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(ExpenseGroup, "findOne").mockImplementation(() => {
+      throw new Error(`boom ${token}`);
+    });
+    expect(await findOwnGroupId(token, ownerId)).toBeNull();
+    expect(log).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(log.mock.calls)).not.toContain(token);
   });
 });

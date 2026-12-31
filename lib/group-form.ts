@@ -9,6 +9,11 @@ export const GROUP_CHANGED = "Nhóm vừa được sửa ở máy khác, hãy ki
 /** Answers to a write of the sheet that the device has to tell apart. */
 export const ROW_GONE = "Dòng này vừa bị xóa";
 export const TRY_AGAIN = "Có lỗi xảy ra, hãy thử lại";
+export const WRITE_DENIED = "Bạn không còn quyền sửa bảng này";
+export const GROUP_NOT_FOUND = "Không tìm thấy nhóm";
+
+/** What the device says when a change is lost because its person may not edit any more. */
+export const NOT_SAVED = "Thay đổi vừa rồi chưa được lưu";
 
 export const MIN_MEMBERS = 2;
 export const MAX_MEMBERS = 20;
