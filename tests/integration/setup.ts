@@ -4,6 +4,7 @@ import { inject } from "vitest";
 import { connectDB } from "@/lib/mongodb";
 import { Budget } from "@/models/budget";
 import { Category } from "@/models/category";
+import { Debt } from "@/models/debt";
 import { DeletedTransaction } from "@/models/deleted-transaction";
 import { Installment, type IInstallment } from "@/models/installment";
 import type { InstallmentDoc } from "@/lib/installment-records";
@@ -21,7 +22,7 @@ export async function startDb(): Promise<void> {
   uri.pathname = `/test-${randomUUID()}`;
   process.env.MONGODB_URI = uri.toString();
   await connectDB();
-  for (const model of [Wallet, Category, Transaction, RecurringRule, DeletedTransaction, QuickTemplate, Budget, Installment, PushSubscription, ReminderLog]) {
+  for (const model of [Wallet, Category, Transaction, RecurringRule, DeletedTransaction, QuickTemplate, Budget, Installment, PushSubscription, ReminderLog, Debt]) {
     await model.createCollection();
     await model.syncIndexes();
   }

@@ -4,7 +4,7 @@ export type ThemeMode = "light" | "dark" | "system";
 export type WalletType = "cash" | "bank" | "ewallet" | "credit" | "savings";
 export type SavingsAccountStatus = "active" | "closed";
 export type CategoryKind = "income" | "expense";
-export type TransactionType = "income" | "expense" | "transfer";
+export type TransactionType = "income" | "expense" | "transfer" | "debt";
 export type RecurringFrequency = "week" | "month" | "year";
 export type RecurringMode = "auto" | "confirm";
 export type RecurringStatus = "active" | "paused";
@@ -81,6 +81,8 @@ export interface TransactionClient {
   recurringDate: string | null;
   installmentId: string | null;
   installmentPeriod: number | null;
+  debtId: string | null;
+  debtPaymentId: string | null;
   walletName?: string;
   fromWalletName?: string;
   toWalletName?: string;

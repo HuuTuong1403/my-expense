@@ -17,6 +17,9 @@ export interface ITransaction {
   recurringDate: string | null;
   installmentId: mongoose.Types.ObjectId | null;
   installmentPeriod: number | null;
+  debtId: mongoose.Types.ObjectId | null;
+  /** null on the transaction that opened the debt. */
+  debtPaymentId: mongoose.Types.ObjectId | null;
 }
 
 const TransactionSchema = new Schema<ITransaction>(
@@ -48,6 +51,8 @@ const TransactionSchema = new Schema<ITransaction>(
     recurringDate: { type: String, default: null },
     installmentId: { type: Schema.Types.ObjectId, ref: "Installment", default: null },
     installmentPeriod: { type: Number, default: null },
+    debtId: { type: Schema.Types.ObjectId, ref: "Debt", default: null },
+    debtPaymentId: { type: Schema.Types.ObjectId, default: null },
   },
   { timestamps: true },
 );
@@ -64,6 +69,11 @@ TransactionSchema.index(
 TransactionSchema.index(
   { installmentId: 1, installmentPeriod: 1 },
   { unique: true, partialFilterExpression: { installmentId: { $type: "objectId" } } },
+);
+// One opening transaction per debt and one per payment.
+TransactionSchema.index(
+  { debtId: 1, debtPaymentId: 1 },
+  { unique: true, partialFilterExpression: { debtId: { $type: "objectId" } } },
 );
 applyIdTransform(TransactionSchema);
 

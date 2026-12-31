@@ -71,6 +71,8 @@ const KEYBOARD: Record<string, KeypadKey> = {
   "/": "÷",
 };
 
+type FormType = Exclude<TransactionType, "debt">;
+
 interface TransactionSingleFormProps {
   transaction?: TransactionClient | null;
   /** Starting values of a new transaction. */
@@ -85,8 +87,9 @@ export function TransactionSingleForm({
 }: TransactionSingleFormProps) {
   const queryClient = useQueryClient();
   const initial = transaction ?? prefill;
-  const [type, setType] = useState<TransactionType>(
-    initial?.type ?? "expense",
+  // Debt transactions are only changed on the debts page.
+  const [type, setType] = useState<FormType>(
+    (initial?.type ?? "expense") as FormType,
   );
   const [amount, setAmount] = useState<number | "">(
     initial ? initial.amount : "",
@@ -159,7 +162,7 @@ export function TransactionSingleForm({
   function applyExtraction(fill: ReceiptFill) {
     const previous = fillFields;
     // Money received turns an expense into income; a wallet transfer stays.
-    const nextType: TransactionType =
+    const nextType: FormType =
       fill.income && type === "expense" ? "income" : type;
     if (nextType !== type) {
       setType(nextType);
@@ -210,7 +213,7 @@ export function TransactionSingleForm({
 
   const extraction = useReceiptExtraction(applyExtraction);
 
-  function applyHint(nextType: TransactionType, nextAmount: number | "") {
+  function applyHint(nextType: FormType, nextAmount: number | "") {
     if (nextType === "transfer") {
       return null;
     }
@@ -320,7 +323,7 @@ export function TransactionSingleForm({
       <Tabs
         value={type}
         onValueChange={(value) => {
-          const nextType = value as TransactionType;
+          const nextType = value as FormType;
           setType(nextType);
           applyHint(nextType, amount);
         }}

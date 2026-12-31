@@ -37,6 +37,25 @@ export async function applyBalanceDelta(
     return;
   }
 
+  // A debt moves money one way only, so it has one of the two wallets.
+  if (payload.type === "debt") {
+    if (payload.fromWalletId) {
+      await Wallet.updateOne(
+        { _id: payload.fromWalletId, userId: uid },
+        { $inc: { currentBalance: -delta } },
+        { session }
+      );
+    }
+    if (payload.toWalletId) {
+      await Wallet.updateOne(
+        { _id: payload.toWalletId, userId: uid },
+        { $inc: { currentBalance: delta } },
+        { session }
+      );
+    }
+    return;
+  }
+
   if (payload.type === "transfer" && payload.fromWalletId && payload.toWalletId) {
     await Wallet.updateOne(
       { _id: payload.fromWalletId, userId: uid },

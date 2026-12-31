@@ -71,7 +71,7 @@ export function TransactionBulkEditDialog({
   );
 }
 
-const TYPE_LABEL = { expense: "chi", income: "thu", transfer: "chuyển khoản" } as const;
+const TYPE_LABEL = { expense: "chi", income: "thu", transfer: "chuyển khoản", debt: "vay nợ" } as const;
 
 function BulkEditForm({
   ids,
@@ -96,7 +96,7 @@ function BulkEditForm({
   const [saving, setSaving] = useState(false);
 
   const counts = useMemo(() => {
-    const result = { expense: 0, income: 0, transfer: 0 };
+    const result = { expense: 0, income: 0, transfer: 0, debt: 0 };
     for (const tx of transactions) {
       result[tx.type] += 1;
     }

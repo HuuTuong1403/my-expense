@@ -90,6 +90,8 @@ export async function hydrateTransactions(
       recurringDate: tx.recurringDate ?? null,
       installmentId: tx.installmentId ?? null,
       installmentPeriod: tx.installmentPeriod ?? null,
+      debtId: tx.debtId ?? null,
+      debtPaymentId: tx.debtPaymentId ?? null,
       walletName: wallet?.name,
       fromWalletName: from?.name,
       toWalletName: to?.name,
