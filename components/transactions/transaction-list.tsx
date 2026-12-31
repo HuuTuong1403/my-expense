@@ -156,8 +156,7 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
     (item) => item.installmentId && selected.includes(item.id),
   );
   const selectableIds = items.filter(isSelectable).map((item) => item.id);
-  const allSelected =
-    selectableIds.length > 0 && selectableIds.every((id) => selected.includes(id));
+  const allSelected = selectableIds.every((id) => selected.includes(id));
 
   function toggleItem(id: string) {
     setSelected((current) =>
@@ -329,16 +328,14 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
               { label: "Còn lại", amount: income - expense },
             ]}
           />
-          {items.length > 0 ? (
+          {selectableIds.length > 0 ? (
             <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 pr-2 pl-4.25 text-sm font-medium">
-              {selectableIds.length > 0 ? (
-                <Checkbox
-                  checked={allSelected}
-                  onCheckedChange={(checked) =>
-                    setSelected(checked === true ? selectableIds : [])
-                  }
-                />
-              ) : null}
+              <Checkbox
+                checked={allSelected}
+                onCheckedChange={(checked) =>
+                  setSelected(checked === true ? selectableIds : [])
+                }
+              />
               {listQuery.hasNextPage ? "Chọn tất cả dòng đã tải" : "Chọn tất cả"}
             </label>
           ) : null}
@@ -358,7 +355,10 @@ export function TransactionList({ initialSearch = false }: { initialSearch?: boo
                           void toggleDay(group.dateKey, checked === true)
                         }
                       />
-                    ) : null}
+                    ) : (
+                      // Keeps the heading in line with those of the other days.
+                      <span className="size-6 shrink-0" aria-hidden />
+                    )}
                     <h2>{formatDayLabel(group.dateKey, today)}</h2>
                   </label>
                   <p className={group.net < 0 ? "text-expense" : "text-income"}>

@@ -1,5 +1,6 @@
+import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
-import { buildCsv, parseType, TEMPLATE_HEADERS } from "@/lib/excel";
+import { buildCsv, buildExportBuffer, parseType, TEMPLATE_HEADERS } from "@/lib/excel";
 import type { TransactionClient } from "@/types";
 
 const debtRow = (extra: Partial<TransactionClient>) =>
@@ -32,6 +33,23 @@ describe("debts in the export", () => {
       Ví: "",
       "Ví đích": "Ngân hàng",
     });
+  });
+
+  it("uses the same columns in the xlsx file", async () => {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(
+      await buildExportBuffer([
+        debtRow({ fromWalletName: "Tiền mặt" }),
+        debtRow({ toWalletName: "Ngân hàng" }),
+      ]),
+    );
+    const sheet = workbook.getWorksheet("Giao dịch")!;
+    const cell = (line: number, header: string) =>
+      sheet.getRow(line).getCell(TEMPLATE_HEADERS.indexOf(header) + 1).text;
+    const read = (line: number) => ["Loại", "Ví", "Ví đích"].map((header) => cell(line, header));
+
+    expect(read(2)).toEqual(["Vay nợ", "Tiền mặt", ""]);
+    expect(read(3)).toEqual(["Vay nợ", "", "Ngân hàng"]);
   });
 
   it("does not import the type back", () => {
