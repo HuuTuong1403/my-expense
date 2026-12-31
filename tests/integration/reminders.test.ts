@@ -12,6 +12,7 @@ import { toVnDateKey } from "@/lib/date-range";
 import type { PushTarget, SendResult } from "@/lib/push";
 import { sendReminders } from "@/lib/reminder-runner";
 import type { PushMessage } from "@/lib/reminders";
+import { Debt } from "@/models/debt";
 import { Installment } from "@/models/installment";
 import { PushSubscription } from "@/models/push-subscription";
 import { RecurringRule } from "@/models/recurring-rule";
@@ -39,6 +40,19 @@ const run = (send: ReturnType<typeof sender>, today = DUE, deadline = Infinity) 
 const addDevice = (userId: string, name: string) =>
   PushSubscription.create({ userId, endpoint: endpointOf(name), keys });
 
+/** 500.000 lent to Minh, promised back on 2026-12-15. */
+const createDebt = (userId: string, extra: Record<string, unknown> = {}) =>
+  Debt.create({
+    userId,
+    direction: "lend",
+    person: "Minh",
+    amount: 500_000,
+    date: "2026-12-01",
+    dueDate: DUE,
+    note: "Tiền ăn trưa",
+    ...extra,
+  });
+
 /** A user with the sample installment (period 4 due on 2026-12-15) and one device. */
 async function subscriber(device = "phone") {
   const owner = await seed();
@@ -53,7 +67,7 @@ afterEach(async () => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
   await Promise.all(
-    [Installment, RecurringRule, PushSubscription, ReminderLog].map((model) =>
+    [Debt, Installment, RecurringRule, PushSubscription, ReminderLog].map((model) =>
       (model as mongoose.Model<unknown>).deleteMany({}),
     ),
   );
@@ -116,6 +130,57 @@ describe("sendReminders", () => {
       body: "iPhone 17, Tiền nhà",
       url: "/",
     });
+  });
+
+  it("reminds about a debt once on the promised date and once the day after", async () => {
+    const owner = await seed();
+    await addDevice(owner.userId, "phone");
+    const debt = await createDebt(owner.userId);
+    const send = sender();
+
+    await run(send);
+    await run(send);
+    expect(send).toHaveBeenCalledTimes(1);
+    // Exact, so neither the amount nor the note can slip in.
+    expect(send.mock.calls[0][1]).toEqual({
+      title: "Đến hẹn trả nợ",
+      body: "Minh hẹn trả bạn hôm nay",
+      url: `/debts?confirm=${debt._id}`,
+    });
+
+    await run(send, "2026-12-16");
+    await run(send, "2026-12-16");
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1][1].body).toBe("Minh hẹn trả bạn hôm qua");
+    await run(send, "2026-12-17");
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("lists a debt after installments and rules", async () => {
+    const owner = await subscriber();
+    await createDebt(owner.userId, { direction: "borrow", person: "chị Hà" });
+    await createRule(owner, { startDate: "2026-10-15", nextDate: DUE, mode: "confirm" });
+    const send = sender();
+
+    await run(send);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][1]).toEqual({
+      title: "Có 3 khoản chờ xác nhận",
+      body: "iPhone 17, Tiền nhà, chị Hà",
+      url: "/",
+    });
+  });
+
+  it("skips settled debts and debts without a promised date", async () => {
+    const owner = await seed();
+    await addDevice(owner.userId, "phone");
+    await createDebt(owner.userId, { status: "settled" });
+    await createDebt(owner.userId, { dueDate: null });
+    const send = sender();
+
+    await run(send);
+    expect(send).not.toHaveBeenCalled();
+    expect(await ReminderLog.countDocuments()).toBe(0);
   });
 
   it("skips automatic rules, paused rules and completed installments", async () => {

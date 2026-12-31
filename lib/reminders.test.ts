@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildMessage, reminderFor } from "@/lib/reminders";
+import {
+  buildMessage,
+  dateReminder,
+  debtReminderBody,
+  reminderFor,
+} from "@/lib/reminders";
 
 const monthly = { startDate: "2026-09-15", frequency: "month" as const };
 
@@ -18,6 +23,18 @@ describe("reminderFor", () => {
     expect(
       reminderFor({ ...monthly, firstPending: "2026-12-15", lastDate: "2026-12-15" }, "2027-01-15"),
     ).toBeNull();
+  });
+});
+
+describe("dateReminder", () => {
+  it.each([
+    ["the promised day", "2026-12-31", "2026-12-31", { period: "2026-12-31", kind: "due" }],
+    ["the day after", "2026-12-30", "2026-12-31", { period: "2026-12-30", kind: "late" }],
+    ["two days later", "2026-12-29", "2026-12-31", null],
+    ["the day before", "2027-01-01", "2026-12-31", null],
+    ["across the new year", "2026-12-31", "2027-01-01", { period: "2026-12-31", kind: "late" }],
+  ])("%s", (_name, dueDate, today, expected) => {
+    expect(dateReminder(dueDate, today)).toEqual(expected);
   });
 });
 
@@ -62,6 +79,24 @@ describe("buildMessage", () => {
     const long = Array.from({ length: 10 }, () => ({ ...rent, name: "x".repeat(80) }));
     expect(buildMessage(long).body.length).toBeLessThanOrEqual(120);
     expect(buildMessage(long).body.endsWith("…")).toBe(true);
+  });
+
+  it.each([
+    ["lend", "Minh", "due", "Đến hẹn trả nợ", "Minh hẹn trả bạn hôm nay"],
+    ["lend", "Minh", "late", "Quá hẹn trả nợ", "Minh hẹn trả bạn hôm qua"],
+    ["borrow", "chị Hà", "due", "Đến hẹn trả nợ", "Bạn hẹn trả chị Hà hôm nay"],
+    ["borrow", "chị Hà", "late", "Quá hẹn trả nợ", "Bạn hẹn trả chị Hà hôm qua"],
+  ] as const)("words a %s debt with %s, %s", (direction, person, kind, title, body) => {
+    const debt = {
+      source: "debt",
+      id: "c3",
+      name: person,
+      period: "2026-12-15",
+      kind,
+      body: debtReminderBody(direction, person, kind),
+    } as const;
+    expect(buildMessage([debt])).toEqual({ title, body, url: "/debts?confirm=c3" });
+    expect(buildMessage([phone, debt]).body).toBe(`iPhone 17, ${person}`);
   });
 
   it("never splits an emoji when cutting", () => {

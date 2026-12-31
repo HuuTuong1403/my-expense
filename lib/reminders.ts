@@ -1,5 +1,5 @@
 import { firstOnOrAfter } from "@/lib/recurrence";
-import type { RecurringFrequency } from "@/types";
+import type { DebtDirection, RecurringFrequency } from "@/types";
 
 // What to remind about and how to word it. Amounts are left out on purpose:
 // a notification can be read on a locked screen.
@@ -7,13 +7,15 @@ import type { RecurringFrequency } from "@/types";
 export type ReminderKind = "due" | "late";
 
 export interface ReminderItem {
-  source: "installment" | "recurring";
+  source: "installment" | "recurring" | "debt";
   id: string;
   name: string;
   period: string;
   kind: ReminderKind;
   /** Which installment period, e.g. "kỳ 4/12". */
   label?: string;
+  /** The whole text of a notification about this item alone, instead of the name. */
+  body?: string;
 }
 
 export interface PushMessage {
@@ -36,7 +38,43 @@ const SINGLE = {
     late: "Chưa xác nhận khoản định kỳ",
     page: "/recurring",
   },
+  debt: {
+    due: "Đến hẹn trả nợ",
+    late: "Quá hẹn trả nợ",
+    page: "/debts",
+  },
 };
+
+function dayBefore(date: string): string {
+  return new Date(Date.parse(date) - DAY_MS).toISOString().slice(0, 10);
+}
+
+/** The dates still worth a reminder today: yesterday and today. */
+export function reminderDates(today: string): [string, string] {
+  return [dayBefore(today), today];
+}
+
+/** The same rule as `reminderFor`, for a single promised date. */
+export function dateReminder(
+  dueDate: string,
+  today: string,
+): { period: string; kind: ReminderKind } | null {
+  if (!reminderDates(today).includes(dueDate)) {
+    return null;
+  }
+  return { period: dueDate, kind: dueDate === today ? "due" : "late" };
+}
+
+export function debtReminderBody(
+  direction: DebtDirection,
+  person: string,
+  kind: ReminderKind,
+): string {
+  const day = kind === "due" ? "hôm nay" : "hôm qua";
+  return direction === "lend"
+    ? `${person} hẹn trả bạn ${day}`
+    : `Bạn hẹn trả ${person} ${day}`;
+}
 
 /**
  * The period worth a reminder today: one that falls due today, or fell due
@@ -52,7 +90,7 @@ export function reminderFor(
   },
   today: string,
 ): { period: string; kind: ReminderKind } | null {
-  const yesterday = new Date(Date.parse(today) - DAY_MS).toISOString().slice(0, 10);
+  const [yesterday] = reminderDates(today);
   const period = firstOnOrAfter(schedule.startDate, schedule.frequency, yesterday);
   if (
     period > today ||
@@ -82,10 +120,10 @@ function shorten(text: string): string {
 /** One notification for everything waiting. `items` must not be empty. */
 export function buildMessage(items: ReminderItem[]): PushMessage {
   if (items.length === 1) {
-    const [{ source, id, name, kind, label }] = items;
+    const [{ source, id, name, kind, label, body }] = items;
     return {
       title: SINGLE[source][kind],
-      body: label ? `${name} · ${label}` : name,
+      body: body ?? (label ? `${name} · ${label}` : name),
       url: `${SINGLE[source].page}?confirm=${id}`,
     };
   }

@@ -2,7 +2,16 @@ import type mongoose from "mongoose";
 import { endDateOf, periodDate } from "@/lib/installment";
 import { isDuplicateKeyError } from "@/lib/mongo-errors";
 import type { PushTarget, SendResult } from "@/lib/push";
-import { buildMessage, reminderFor, type PushMessage, type ReminderItem } from "@/lib/reminders";
+import {
+  buildMessage,
+  dateReminder,
+  debtReminderBody,
+  reminderDates,
+  reminderFor,
+  type PushMessage,
+  type ReminderItem,
+} from "@/lib/reminders";
+import { Debt } from "@/models/debt";
 import { Installment } from "@/models/installment";
 import { PushSubscription } from "@/models/push-subscription";
 import { RecurringRule } from "@/models/recurring-rule";
@@ -101,11 +110,14 @@ async function remindUser(
   }
 }
 
-/** Installments first, then recurring rules that wait for confirmation. */
+/** Installments first, then recurring rules that wait for confirmation, then debts. */
 async function waitingItems(userId: string, today: string): Promise<ReminderItem[]> {
-  const [plans, rules] = await Promise.all([
+  const [plans, rules, debts] = await Promise.all([
     Installment.find({ userId, status: "active" }).sort({ createdAt: 1, _id: 1 }).lean(),
     RecurringRule.find({ userId, status: "active", mode: "confirm", nextDate: { $lte: today } })
+      .sort({ createdAt: 1, _id: 1 })
+      .lean(),
+    Debt.find({ userId, status: "active", dueDate: { $in: reminderDates(today) } })
       .sort({ createdAt: 1, _id: 1 })
       .lean(),
   ]);
@@ -142,6 +154,19 @@ async function waitingItems(userId: string, today: string): Promise<ReminderItem
     const reminder = reminderFor({ startDate, frequency, firstPending: nextDate }, today);
     if (reminder) {
       items.push({ source: "recurring", id: String(_id), name, ...reminder });
+    }
+  }
+
+  for (const { _id, direction, person, dueDate } of debts) {
+    const reminder = dueDate ? dateReminder(dueDate, today) : null;
+    if (reminder) {
+      items.push({
+        source: "debt",
+        id: String(_id),
+        name: person,
+        ...reminder,
+        body: debtReminderBody(direction, person, reminder.kind),
+      });
     }
   }
   return items;

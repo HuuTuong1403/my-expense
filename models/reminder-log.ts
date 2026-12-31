@@ -6,7 +6,7 @@ const KEEP_SECONDS = 7 * 24 * 60 * 60;
 
 /** A reminder that was claimed for sending, so it is never sent twice. */
 export interface IReminderLog {
-  /** The installment or recurring rule. */
+  /** The installment, recurring rule or debt. */
   sourceId: mongoose.Types.ObjectId;
   /** Due date of the period, YYYY-MM-DD in Vietnam time. */
   period: string;
