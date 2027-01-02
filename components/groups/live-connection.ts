@@ -1,9 +1,9 @@
-import type { RealtimeChannel, RealtimeClient } from "ably";
+import type { PubSubClient, RealtimeChannel } from "@ably/pubsub-device";
 import { getRealtimeGrantAction } from "@/actions/group-sheet";
 import { skipHungAction } from "@/components/groups/use-group-sheet";
 import type { GroupRef } from "@/lib/group-access";
 import { TRY_AGAIN } from "@/lib/group-form";
-import { isLive, readPresence, type Presence } from "@/lib/group-live";
+import { isLive, readPresence, type Company } from "@/lib/group-live";
 import type { CellAt } from "@/lib/sheet-navigation";
 import type { RealtimeGrant } from "@/types";
 
@@ -52,13 +52,13 @@ export async function deviceReady(ref: GroupRef): Promise<void> {
 
 export interface LiveOptions {
   ref: GroupRef;
-  /** Whether to be shown to the others under the permit's name. */
+  /** Whether to be shown to the others as the permit says. */
   mayBePresent: (clientId: string) => boolean;
   onLive: (live: boolean) => void;
   onMessage: (data: unknown) => void;
   /** Messages may have been missed until now. */
   onGap: () => void;
-  onPresence: (present: Presence[]) => void;
+  onPresence: (company: Company) => void;
   /** Ended without being refused: worth opening a new one, soon or some time later. */
   onEnded: (when: "now" | "later") => void;
 }
@@ -73,7 +73,7 @@ export interface LiveConnection {
  * in. Failures are never reported: without it the page refetches regularly.
  */
 export function openLiveConnection(options: LiveOptions): LiveConnection {
-  let client: RealtimeClient | null = null;
+  let client: PubSubClient | null = null;
   let channel: RealtimeChannel | null = null;
   let live = false;
   let closed = false;
@@ -94,7 +94,7 @@ export function openLiveConnection(options: LiveOptions): LiveConnection {
     // Also takes this person out of the presence at once.
     client?.close();
     setLive(false);
-    options.onPresence([]);
+    options.onPresence({ people: [], guests: 0 });
   }
 
   function end(when: "now" | "later") {
@@ -143,10 +143,10 @@ export function openLiveConnection(options: LiveOptions): LiveConnection {
     present = options.mayBePresent(grant.clientId);
     const opened = ably.createAblyClient({ clientId: grant.clientId, getToken });
     client = opened;
-    listen(opened, opened.channels.get(grant.channel));
+    listen(opened, opened.channels.get(grant.channel), grant.clientId);
   }
 
-  function listen({ connection }: RealtimeClient, joined: RealtimeChannel) {
+  function listen({ connection }: PubSubClient, joined: RealtimeChannel, ownId: string) {
     const { presence } = joined;
     channel = joined;
     const update = () => setLive(!closed && isLive(connection.state, joined.state));
@@ -173,7 +173,7 @@ export function openLiveConnection(options: LiveOptions): LiveConnection {
     presence
       .subscribe(async () => {
         const members = await presence.get({ waitForSync: false }).catch(() => null);
-        if (members && !closed) options.onPresence(readPresence(members));
+        if (members && !closed) options.onPresence(readPresence(members, ownId));
       })
       .catch(() => {});
   }

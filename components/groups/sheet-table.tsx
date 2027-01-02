@@ -213,6 +213,12 @@ export function SheetTable({
               </td>
             </tr>
           ) : null}
+          {!editable && rows.length === 1 ? (
+            // Room for the name below someone's cell, which the totals would hide.
+            <tr aria-hidden>
+              <td colSpan={columnCount} className="h-4 border-b p-0" />
+            </tr>
+          ) : null}
           {editable ? (
             <tr>
               <td colSpan={columnCount} className="p-0">

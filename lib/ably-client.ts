@@ -1,13 +1,14 @@
-import type { RealtimeClient } from "ably";
+import type { PubSubClient } from "@ably/pubsub-device";
 import {
-  BaseRealtime,
   FetchRequest,
   RealtimePresence,
   WebSocketTransport,
-} from "ably/modular";
+  createClient,
+} from "@ably/pubsub-device/modular";
 
 // Only the parts of Ably that the group sheet uses. Load this file with
-// import(): it is of no use on a page without a permit.
+// import(): it is of no use on a page without a permit. Newer accounts refuse the
+// old "ably" package (error 40168): browsers need this one.
 
 interface AblyOptions {
   clientId: string;
@@ -15,8 +16,8 @@ interface AblyOptions {
   getToken: () => Promise<string>;
 }
 
-export function createAblyClient({ clientId, getToken }: AblyOptions): RealtimeClient {
-  return new BaseRealtime({
+export function createAblyClient({ clientId, getToken }: AblyOptions): PubSubClient {
+  return createClient({
     plugins: { WebSocketTransport, FetchRequest, RealtimePresence },
     clientId,
     authCallback: (_params, callback) => {

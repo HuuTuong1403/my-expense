@@ -96,20 +96,37 @@ describe("permitKey", () => {
 });
 
 describe("mayBePresent", () => {
-  it("only for a person whose permit is for the same name", () => {
-    expect(mayBePresent(`m-${BINH}`, { state: "sheet", sheet: sheet({ role: "editor", memberId: BINH }) })).toBe(true);
-    expect(mayBePresent(`m-${HA}`, { state: "sheet", sheet: sheet({ role: "editor", memberId: BINH }) })).toBe(false);
-    expect(mayBePresent("d-0123", { state: "sheet", sheet: sheet({ role: "reader", memberId: null }) })).toBe(false);
-    expect(mayBePresent(`m-${BINH}`, { state: "sheet", sheet: sheet({ role: "reader", memberId: null }) })).toBe(false);
-    expect(mayBePresent("d-0123", { state: "pick", name: "", members: [] })).toBe(false);
+  const view = (fields: Partial<GroupSheet>): GroupView => ({ state: "sheet", sheet: sheet(fields) });
+
+  it("shows a person only when the permit is for the same name", () => {
+    const editor = view({ role: "editor", memberId: BINH });
+    expect(mayBePresent(`m-${BINH}`, editor)).toBe(true);
+    expect(mayBePresent(`m-${HA}`, editor)).toBe(false);
+    expect(mayBePresent("d-0123", editor)).toBe(false);
+  });
+
+  it("shows everyone else who opened the link as a guest", () => {
+    const others: GroupView[] = [
+      view({ role: "reader", memberId: null }),
+      { state: "pick", name: "", members: [] },
+      { state: "full", name: "", memberCount: 4 },
+    ];
+    for (const other of others) {
+      expect(mayBePresent("d-0123", other)).toBe(true);
+      expect(mayBePresent(`m-${BINH}`, other)).toBe(false);
+    }
+    expect(mayBePresent("d-0123", { state: "gone" })).toBe(false);
+    expect(mayBePresent("d-0123", undefined)).toBe(false);
   });
 });
 
+const GUEST = `d-${"0".repeat(16)}`;
+const GUEST2 = `d-${"1".repeat(16)}`;
+const people = (...messages: unknown[]) => readPresence(messages, "").people;
+
 describe("readPresence", () => {
   it("takes members with and without a cell", () => {
-    expect(
-      readPresence([present(`m-${BINH}`, at(ROW, "amount"), 3), present(`m-${HA}`, null, 4)]),
-    ).toEqual([
+    expect(people(present(`m-${BINH}`, at(ROW, "amount"), 3), present(`m-${HA}`, null, 4))).toEqual([
       { memberId: BINH, at: at(ROW, "amount"), time: 3 },
       { memberId: HA, at: null, time: 4 },
     ]);
@@ -117,12 +134,14 @@ describe("readPresence", () => {
 
   it("knows every column", () => {
     for (const column of ["date", "payer", "what", "amount", `share:${HA}`]) {
-      expect(readPresence([present(`m-${BINH}`, at(ROW, column))])[0].at).toEqual(at(ROW, column));
+      expect(people(present(`m-${BINH}`, at(ROW, column)))[0].at).toEqual(at(ROW, column));
     }
   });
 
   it("drops strangers, and the cell when it makes no sense", () => {
-    expect(readPresence([present("d-0123", at(ROW, "what")), present("m-"), present(5), present(undefined), null])).toEqual([]);
+    expect(
+      readPresence([present("d-0123"), present("x"), present("m-"), present(5), present(undefined), null], ""),
+    ).toEqual({ people: [], guests: 0 });
     for (const bad of [
       "text",
       [ROW, "what"],
@@ -133,19 +152,32 @@ describe("readPresence", () => {
       at(ROW, "share:<b>"),
       { rowId: { $ne: 1 }, column: "what" },
     ]) {
-      expect(readPresence([present(`m-${BINH}`, bad)])).toEqual([{ memberId: BINH, at: null, time: 0 }]);
+      expect(people(present(`m-${BINH}`, bad))).toEqual([{ memberId: BINH, at: null, time: 0 }]);
     }
   });
 
   it("copies only the cell", () => {
-    const [entry] = readPresence([present(`m-${BINH}`, { ...at(ROW, "what"), name: "An" })]);
+    const [entry] = people(present(`m-${BINH}`, { ...at(ROW, "what"), name: "An" }));
     expect(entry.at).toEqual(at(ROW, "what"));
+  });
+
+  it("counts guests by device, and never puts them in a cell", () => {
+    const messages = [present(GUEST, at(ROW, "what")), present(GUEST), present(GUEST2), present(`m-${BINH}`)];
+    expect(readPresence(messages, `m-${AN}`)).toEqual({
+      people: [{ memberId: BINH, at: null, time: 0 }],
+      guests: 2,
+    });
+  });
+
+  it("leaves out oneself, in every tab", () => {
+    expect(readPresence([present(GUEST), present(GUEST), present(GUEST2)], GUEST).guests).toBe(1);
+    expect(readPresence([present(`m-${BINH}`), present(`m-${BINH}`)], `m-${BINH}`).people).toEqual([]);
   });
 });
 
 describe("othersIn", () => {
   const entry = (memberId: string, cell: ReturnType<typeof at> | null, time = 1) =>
-    readPresence([present(`m-${memberId}`, cell, time)])[0];
+    people(present(`m-${memberId}`, cell, time))[0];
 
   it("leaves out oneself, strangers and free names, in the order of the columns", () => {
     expect(

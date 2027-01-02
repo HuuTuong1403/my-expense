@@ -125,7 +125,9 @@ Dùng **Ably**, gói miễn phí: 500 kết nối cùng lúc, 500 người dùng
 - **Kênh:** `group:<channelKey>`. Đổi link là đổi kênh, nên giấy phép cũ vô dụng ngay.
 - **Báo thay đổi:** chỉ **server** được gửi, sau khi ghi xong, nội dung chỉ có `{ version }`. Máy nhận được thì tải lại bảng từ server. Tên, số tiền, ghi chú không đi qua Ably.
 - **Ai đang ở ô nào:** dùng presence của Ably, nội dung là `{ rowId, column }`. `clientId` do server cấp theo id thành viên, máy khác tra tên từ danh sách thành viên, nên không giả tên người khác được.
-- **Giấy phép:** server cấp token 1 giờ cho đúng một kênh. Người đọc chỉ được nghe; người sửa và người tạo thêm quyền presence. Không máy nào được tự gửi tin.
+- **Giấy phép:** server cấp token 1 giờ cho đúng một kênh. Ai cũng được nghe và có presence. Không máy nào được tự gửi tin.
+- **Ai đang xem (bổ sung 2027-01-02):** đếm mọi người đang mở link, cả hai trang và cả trên điện thoại; chạm vào thì hiện danh sách tên, ai "đang sửa". Người đọc và người chưa chọn tên là "Khách", đếm theo thiết bị, không mang vị trí ô. Tên ở ô nằm ngoài mép trên của ô như Google Sheets, riêng dòng đầu nằm dưới ô.
+- **Thư viện:** trình duyệt dùng `@ably/pubsub-device`; tài khoản tính theo người dùng/tháng từ chối gói `ably` cũ (lỗi 40168).
 - **`clientId` ổn định theo thành viên hoặc theo máy** để không tốn hạn mức người dùng/tháng.
 - **Khi Ably lỗi, hết hạn mức hoặc chưa cấu hình:** bảng vẫn dùng được, tự tải lại mỗi 10 giây khi tab đang mở, và không hiện tên ở ô. Gửi báo thay đổi thất bại không làm hỏng lần ghi.
 - Nối lại mạng hoặc quay lại tab thì tải lại một lần.

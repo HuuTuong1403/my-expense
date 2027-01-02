@@ -28,19 +28,21 @@ export function realtimeConfigured(env: Env = process.env): boolean {
 
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
+/** Everyone is shown to the others; only the server sends messages. */
+const OPERATIONS = ["subscribe", "presence"];
+
 /** An Ably JWT: HS256, one hour, one channel. */
 export function realtimeToken(
-  input: { channelKey: string; clientId: string; canEdit: boolean; now: Date },
+  input: { channelKey: string; clientId: string; now: Date },
   env: Env = process.env,
 ): string {
   const key = apiKey(env);
   if (!key) throw new Error("REALTIME_NOT_CONFIGURED");
   const issuedAt = Math.floor(input.now.getTime() / 1000);
-  const operations = input.canEdit ? ["subscribe", "presence"] : ["subscribe"];
   const body = `${encode({ typ: "JWT", alg: "HS256", kid: key.name })}.${encode({
     iat: issuedAt,
     exp: issuedAt + TOKEN_SECONDS,
-    "x-ably-capability": JSON.stringify({ [channelName(input.channelKey)]: operations }),
+    "x-ably-capability": JSON.stringify({ [channelName(input.channelKey)]: OPERATIONS }),
     "x-ably-clientId": input.clientId,
   })}`;
   return `${body}.${createHmac("sha256", key.secret).update(body).digest("base64url")}`;

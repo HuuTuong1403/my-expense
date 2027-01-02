@@ -9,7 +9,7 @@ import { GroupFormDialog } from "@/components/groups/group-form-dialog";
 import { GroupShareDialog } from "@/components/groups/group-share-dialog";
 import { GroupSheetView } from "@/components/groups/group-sheet-view";
 import { GroupSummary } from "@/components/groups/group-summary";
-import { GroupViewers } from "@/components/groups/group-viewers";
+import { GroupViewers, type GroupCompany } from "@/components/groups/group-viewers";
 import { useLiveGroupSheet } from "@/components/groups/use-group-realtime";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -31,7 +31,7 @@ export function GroupPage({ id }: { id: string }) {
   const groupRef = useMemo<GroupRef>(() => ({ groupId: id }), [id]);
   // Already on the way to the list: the group is gone, which is no news here.
   const [deleted, setDeleted] = useState(false);
-  const { view, isError, refetch, others, setActiveCell } = useLiveGroupSheet(groupRef, {
+  const { view, isError, refetch, others, company, setActiveCell } = useLiveGroupSheet(groupRef, {
     enabled: !deleted,
   });
 
@@ -63,6 +63,7 @@ export function GroupPage({ id }: { id: string }) {
       sheet={view.sheet}
       groupRef={groupRef}
       others={others}
+      company={company}
       onActiveCell={setActiveCell}
       onDeleted={() => setDeleted(true)}
     />
@@ -123,25 +124,31 @@ interface OwnerSheetProps {
   sheet: GroupSheet;
   groupRef: GroupRef;
   others: OtherPerson[];
+  company: GroupCompany | null;
   onActiveCell: (at: CellAt | null) => void;
   onDeleted: () => void;
 }
 
-function OwnerSheet({ sheet, groupRef, others, onActiveCell, onDeleted }: OwnerSheetProps) {
+function OwnerSheet({
+  sheet,
+  groupRef,
+  others,
+  company,
+  onActiveCell,
+  onDeleted,
+}: OwnerSheetProps) {
   const router = useRouter();
   const [dialog, setDialog] = useState<"edit" | "share" | "delete" | null>(null);
   useShareLink(() => setDialog("share"));
 
   const viewing = others.map((person) => person.memberId);
-  // Oneself only in company: alone it says nothing.
-  if (sheet.memberId && viewing.length) viewing.push(sheet.memberId);
 
   const show = (name: typeof dialog) => (open: boolean) => setDialog(open ? name : null);
 
   return (
     <div className="grid grid-cols-1 gap-3 md:gap-4.5">
       <GroupHeader title={sheet.name} subtitle={<GroupSummary sheet={sheet} />}>
-        <GroupViewers members={sheet.members} viewing={viewing} ownId={sheet.memberId} counted />
+        <GroupViewers sheet={sheet} company={company} />
         <Button
           variant="secondary"
           className="hidden md:inline-flex"

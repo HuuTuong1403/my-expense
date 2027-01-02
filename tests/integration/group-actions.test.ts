@@ -803,7 +803,7 @@ describe("getRealtimeGrantAction", () => {
     expect(state.cookieCalls).toEqual([]);
   });
 
-  it("only lets the others listen, under their device", async () => {
+  it("lets the others be present as guests, under their device", async () => {
     await claim(DEVICE_B, 1);
     forget();
     // unnamed, without a cookie yet
@@ -814,7 +814,7 @@ describe("getRealtimeGrantAction", () => {
     expect(state.cookieCalls[0].options).toMatchObject({ httpOnly: true, sameSite: "lax" });
     expect(unnamed).toMatchObject({
       clientId: `d-${sha(device).slice(0, 16)}`,
-      capability: ["subscribe"],
+      capability: ["subscribe", "presence"],
     });
     // The next grant of the same device keeps the id.
     forget();
@@ -823,13 +823,13 @@ describe("getRealtimeGrantAction", () => {
 
     await claim(DEVICE_C, 2);
     asGuest(DEVICE_B.replace("b", "d"));
-    expect((await grant()).capability).toEqual(["subscribe"]); // full
+    expect((await grant()).clientId).toMatch(/^d-[0-9a-f]{16}$/); // full
     asOwner();
     await setGroupModeAction({ id: groupId, mode: "read" });
     asGuest(DEVICE_B);
     expect(await grant()).toMatchObject({
       clientId: `d-${sha(DEVICE_B).slice(0, 16)}`,
-      capability: ["subscribe"],
+      capability: ["subscribe", "presence"],
     });
   });
 

@@ -27,19 +27,29 @@ export function permitKey(view: GroupView | undefined): string | null {
   return [linkScreen(view), sheet?.memberId ?? "", sheet?.linkPath ?? ""].join("|");
 }
 
-/** False also when the permit and the page disagree, until the page is up to date. */
+/**
+ * Everyone with the link open is shown: under their name, or as a guest.
+ * False when the permit and the page disagree, until the page is up to date.
+ */
 export function mayBePresent(clientId: string, view: GroupView | undefined): boolean {
-  return (
-    view?.state === "sheet" &&
-    view.sheet.role !== "reader" &&
-    clientId === `m-${view.sheet.memberId}`
-  );
+  if (!view || view.state === "gone" || view.state === "signedOut") return false;
+  return view.state === "sheet" && view.sheet.role !== "reader"
+    ? clientId === `m-${view.sheet.memberId}`
+    : clientId.startsWith("d-");
 }
 
 export interface Presence {
   memberId: string;
   at: CellAt | null;
   time: number;
+}
+
+/** Everyone present but oneself. */
+export interface Company {
+  /** One entry for each tab. */
+  people: Presence[];
+  /** Devices that only read, or have not picked a name yet. */
+  guests: number;
 }
 
 /** `at` is null for someone who only watches. */
@@ -64,15 +74,23 @@ function readCell(data: unknown): CellAt | null {
   return known ? { rowId, column: column as SheetColumn } : null;
 }
 
-/** The members among those present on the channel, one entry for each tab. */
-export function readPresence(messages: readonly unknown[]): Presence[] {
-  return messages.flatMap((message) => {
-    if (!isRecord(message) || typeof message.clientId !== "string") return [];
-    const [, memberId] = /^m-([0-9a-f]{24})$/.exec(message.clientId) ?? [];
-    if (!memberId) return [];
-    const time = typeof message.timestamp === "number" ? message.timestamp : 0;
-    return [{ memberId, at: readCell(message.data), time }];
-  });
+export function readPresence(messages: readonly unknown[], ownClientId: string): Company {
+  const people: Presence[] = [];
+  const guests = new Set<string>();
+  for (const message of messages) {
+    if (!isRecord(message) || typeof message.clientId !== "string") continue;
+    const { clientId, data, timestamp } = message;
+    if (clientId === ownClientId) continue;
+    if (/^d-[0-9a-f]{16}$/.test(clientId)) guests.add(clientId);
+    const [, memberId] = /^m-([0-9a-f]{24})$/.exec(clientId) ?? [];
+    if (!memberId) continue;
+    people.push({
+      memberId,
+      at: readCell(data),
+      time: typeof timestamp === "number" ? timestamp : 0,
+    });
+  }
+  return { people, guests: guests.size };
 }
 
 /** The other people with this sheet open, in the order of their columns. */

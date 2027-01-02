@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { Rest } from "ably";
+import { decodeMessage } from "@ably/pubsub-device/modular";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readVersion } from "@/lib/group-live";
 import { announce, realtimeConfigured, realtimeToken } from "@/lib/group-realtime";
@@ -11,8 +11,7 @@ const now = new Date("2026-12-31T03:00:00.500Z");
 
 const decode = (part: string) => JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
 
-const token = (canEdit: boolean) =>
-  realtimeToken({ channelKey: "chan-key", clientId: "m-1", canEdit, now }, env);
+const token = () => realtimeToken({ channelKey: "chan-key", clientId: "m-1", now }, env);
 
 describe("realtimeConfigured", () => {
   it("needs a key name and a secret", () => {
@@ -25,7 +24,7 @@ describe("realtimeConfigured", () => {
 
 describe("realtimeToken", () => {
   it("is an HS256 JWT of one hour for one client", () => {
-    const [header, claims, signature] = token(false).split(".");
+    const [header, claims, signature] = token().split(".");
     expect(decode(header)).toEqual({ typ: "JWT", alg: "HS256", kid: "app.keyid" });
     const payload = decode(claims);
     expect(payload.iat).toBe(Math.floor(now.getTime() / 1000));
@@ -36,22 +35,19 @@ describe("realtimeToken", () => {
     );
   });
 
-  it("lets a reader listen, an editor also be present, and nobody publish", () => {
-    const capability = (canEdit: boolean) =>
-      JSON.parse(decode(token(canEdit).split(".")[1])["x-ably-capability"]);
-    expect(capability(false)).toEqual({ "group:chan-key": ["subscribe"] });
-    expect(capability(true)).toEqual({ "group:chan-key": ["subscribe", "presence"] });
-    expect(JSON.stringify([capability(false), capability(true)])).not.toContain("publish");
+  it("lets everyone listen and be present, and nobody publish", () => {
+    const capability = JSON.parse(decode(token().split(".")[1])["x-ably-capability"]);
+    expect(capability).toEqual({ "group:chan-key": ["subscribe", "presence"] });
   });
 
   it("does not carry the secret", () => {
-    const claims = Buffer.from(token(true).split(".")[1], "base64url").toString("utf8");
+    const claims = Buffer.from(token().split(".")[1], "base64url").toString("utf8");
     expect(claims).not.toContain("very-secret");
   });
 
   it("cannot be made without a key", () => {
     expect(() =>
-      realtimeToken({ channelKey: "c", clientId: "m-1", canEdit: true, now }, {}),
+      realtimeToken({ channelKey: "c", clientId: "m-1", now }, {}),
     ).toThrow();
   });
 });
@@ -112,7 +108,7 @@ describe("announce", () => {
   it("reaches the listeners as an object", async () => {
     await announce("chan-key", 7);
     // What Ably passes on, read as its client library reads it.
-    const message = await Rest.Message.fromEncoded(JSON.parse(requests[0].body));
+    const message = await decodeMessage(JSON.parse(requests[0].body));
     expect(readVersion(message.data)).toBe(7);
   });
 

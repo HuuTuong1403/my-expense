@@ -7,7 +7,7 @@ import { GroupFull, GroupGone } from "@/components/groups/group-full";
 import { GroupLinkHeader, ReaderTag } from "@/components/groups/group-link-header";
 import { GroupSheetView } from "@/components/groups/group-sheet-view";
 import { GroupSummary } from "@/components/groups/group-summary";
-import { GroupViewers } from "@/components/groups/group-viewers";
+import { GroupViewers, type GroupCompany } from "@/components/groups/group-viewers";
 import { PickName } from "@/components/groups/pick-name";
 import { useLiveGroupSheet } from "@/components/groups/use-group-realtime";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,7 @@ interface GroupLinkPageProps {
 export function GroupLinkPage({ token, signedIn }: GroupLinkPageProps) {
   const router = useRouter();
   const groupRef = useMemo<GroupRef>(() => ({ token }), [token]);
-  const { view, isError, refetch, others, setActiveCell } = useLiveGroupSheet(groupRef);
+  const { view, isError, refetch, others, company, setActiveCell } = useLiveGroupSheet(groupRef);
   const screen = view && linkScreen(view);
   const madeReader = useMadeReader(screen);
 
@@ -49,6 +49,7 @@ export function GroupLinkPage({ token, signedIn }: GroupLinkPageProps) {
             groupRef={groupRef}
             madeReader={madeReader}
             others={others}
+            company={company}
             onActiveCell={setActiveCell}
             refetch={refetch}
           />
@@ -86,6 +87,7 @@ interface LiveProps {
   groupRef: GroupRef;
   madeReader: boolean;
   others: OtherPerson[];
+  company: GroupCompany | null;
   onActiveCell: (at: CellAt | null) => void;
 }
 
@@ -113,7 +115,14 @@ interface GuestSheetProps extends LiveProps {
   sheet: GroupSheet;
 }
 
-function GuestSheet({ sheet, groupRef, madeReader, others, onActiveCell }: GuestSheetProps) {
+function GuestSheet({
+  sheet,
+  groupRef,
+  madeReader,
+  others,
+  company,
+  onActiveCell,
+}: GuestSheetProps) {
   const reader = sheet.role === "reader";
   const ownName = sheet.members.find((member) => member.id === sheet.memberId)?.name;
 
@@ -124,7 +133,7 @@ function GuestSheet({ sheet, groupRef, madeReader, others, onActiveCell }: Guest
           <h1 className="min-w-0 flex-1 text-[1.0625rem] leading-6 font-semibold break-words md:text-[1.375rem] md:leading-7">
             {sheet.name}
           </h1>
-          <GroupViewers members={sheet.members} viewing={others.map((other) => other.memberId)} />
+          <GroupViewers sheet={sheet} company={company} />
           {reader ? <ReaderTag className="sm:hidden" /> : null}
         </div>
         <p className="text-[0.8125rem] leading-[1.125rem] font-medium break-words text-muted-foreground">

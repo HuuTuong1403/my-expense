@@ -10,8 +10,8 @@ import {
   mayBePresent,
   othersIn,
   permitKey,
+  type Company,
   type OtherPerson,
-  type Presence,
 } from "@/lib/group-live";
 import type { CellAt } from "@/lib/sheet-navigation";
 import type { GroupView } from "@/types";
@@ -20,6 +20,7 @@ const HIDDEN_LIMIT_MS = 60_000;
 const RETRY_MS = 60_000;
 
 const NOBODY: OtherPerson[] = [];
+const ALONE: Company = { people: [], guests: 0 };
 
 interface RealtimeOptions {
   enabled: boolean;
@@ -31,12 +32,12 @@ interface RealtimeOptions {
 
 /**
  * News of changes, and who else has the sheet open. While not `connected`,
- * nothing here tells of changes and `others` is empty.
+ * nothing here tells of changes and nobody is known to be there.
  */
 export function useGroupRealtime(ref: GroupRef, { enabled, view, onChange }: RealtimeOptions) {
   const awake = useAwake(HIDDEN_LIMIT_MS);
   const [connected, setConnected] = useState(false);
-  const [present, setPresent] = useState<Presence[]>([]);
+  const [present, setPresent] = useState(ALONE);
   // Raised to open a new connection for the same permit.
   const [attempt, setAttempt] = useState(0);
   const connection = useRef<LiveConnection | null>(null);
@@ -93,11 +94,11 @@ export function useGroupRealtime(ref: GroupRef, { enabled, view, onChange }: Rea
 
   const sheet = connected && view?.state === "sheet" ? view.sheet : null;
   const others = useMemo(() => {
-    const found = sheet ? othersIn(sheet, present) : NOBODY;
+    const found = sheet ? othersIn(sheet, present.people) : NOBODY;
     return found.length ? found : NOBODY;
   }, [sheet, present]);
 
-  return { connected, others, setActiveCell };
+  return { connected, others, guests: present.guests, setActiveCell };
 }
 
 /** The sheet, kept up to date: by news when there are any, else by asking regularly. */
@@ -107,5 +108,7 @@ export function useLiveGroupSheet(ref: GroupRef, { enabled = true }: { enabled?:
   const live = useGroupRealtime(ref, { enabled, view: group.view, onChange: group.refetch });
   if (poll === live.connected) setPoll(!live.connected);
 
-  return { ...group, others: live.others, setActiveCell: live.setActiveCell };
+  // null while it is not known who is there.
+  const company = live.connected ? { others: live.others, guests: live.guests } : null;
+  return { ...group, others: live.others, company, setActiveCell: live.setActiveCell };
 }

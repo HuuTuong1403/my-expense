@@ -262,12 +262,7 @@ export async function getRealtimeGrantAction(ref: GroupRef) {
 
     const { channelKey } = access.group;
     return ok<RealtimeGrant | null>({
-      token: realtimeToken({
-        channelKey,
-        clientId,
-        canEdit: access.memberId !== null,
-        now: new Date(),
-      }),
+      token: realtimeToken({ channelKey, clientId, now: new Date() }),
       channel: channelName(channelKey),
       clientId,
     });

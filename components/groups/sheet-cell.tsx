@@ -66,12 +66,11 @@ export function SheetCell(props: SheetCellProps) {
           className={cn(
             column === "what" && !editable
               ? // A reader cannot open the cell to see the rest: the row grows instead.
-                cn("min-w-0 py-1 leading-4 break-words", other !== undefined && "pt-3 pb-0")
-              : // One line when something else needs the room of the second.
-                column === "what" && !savingText && other === undefined
+                "min-w-0 py-1 leading-4 break-words"
+              : // One line when the note needs the room of the second.
+                column === "what" && !savingText
                 ? "line-clamp-2 leading-4 break-words"
                 : "truncate",
-            savingText && other !== undefined && "leading-4",
           )}
         >
           {value || (column === "payer" ? <span className="text-muted-foreground">Chọn</span> : "")}
@@ -85,8 +84,8 @@ export function SheetCell(props: SheetCellProps) {
   const box = cn(
     "flex size-full items-center gap-1 px-2.5",
     money && "justify-end",
-    // Above the note at the bottom, and still under the name at the top.
-    savingText && (other === undefined ? "pb-3" : "pb-1"),
+    // Above the note at the bottom.
+    savingText && "pb-3",
   );
   const spoken = [value || "trống", typed && "nhập tay", savingText?.toLowerCase()]
     .filter(Boolean)
@@ -99,6 +98,8 @@ export function SheetCell(props: SheetCellProps) {
       className={cn(
         "h-[45px] border-r border-b p-0 last:border-r-0",
         left === undefined ? "relative" : "sticky z-10",
+        // The name reaches over the neighbouring row.
+        other !== undefined && (left === undefined ? "z-1" : "z-11"),
         wrong ? "bg-warning-soft" : excluded ? "bg-muted" : "bg-card",
       )}
     >
@@ -134,13 +135,22 @@ export function SheetCell(props: SheetCellProps) {
           {savingText}
         </span>
       ) : null}
-      {other !== undefined ? <OtherPerson member={members[other]} index={other} /> : null}
+      {other !== undefined ? (
+        <OtherPerson member={members[other]} index={other} below={index === 0} />
+      ) : null}
     </td>
   );
 }
 
-/** Someone else in this cell: an outline, and the name above the text. */
-function OtherPerson({ member, index }: { member: GroupMemberClient; index: number }) {
+interface OtherPersonProps {
+  member: GroupMemberClient;
+  index: number;
+  /** In the first row, where the name would be hidden by the column titles. */
+  below: boolean;
+}
+
+/** Someone else in this cell: an outline, and the name on its edge, outside the cell. */
+function OtherPerson({ member, index, below }: OtherPersonProps) {
   const color = memberColor(index);
   return (
     <span
@@ -148,7 +158,10 @@ function OtherPerson({ member, index }: { member: GroupMemberClient; index: numb
       style={{ outlineColor: color }}
     >
       <span
-        className="absolute top-0 left-0 block max-w-full truncate px-1 text-[0.625rem] leading-3 font-semibold text-background"
+        className={cn(
+          "absolute left-0 block max-w-full truncate px-1 text-[0.6875rem] leading-3.5 font-semibold text-background",
+          below ? "top-full" : "bottom-full",
+        )}
         // Mixed with the text colour, so that the name stays readable on it.
         style={{ backgroundColor: `color-mix(in srgb, ${color} 65%, var(--foreground))` }}
       >
